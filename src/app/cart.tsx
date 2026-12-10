@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
     gap: Spacing.five,
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
-  },
+  }, 
   collapsibleContent: {
     alignItems: 'center',
   },
