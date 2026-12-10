@@ -7,7 +7,7 @@ import type { Product } from '@/data/catalog';
 
 const money = (amount: number) => `$${amount.toFixed(2)}`;
 
-export function ProductCard({ product, onOpen, singleColumn = false, onAdd }: { product: Product; onOpen: () => void; singleColumn?: boolean; onAdd: () => void }) {
+export function ProductCard({ product, onOpen, singleColumn = false, cartQuantity = 0 }: { product: Product; onOpen: () => void; singleColumn?: boolean; cartQuantity?: number }) {
   const [liked, setLiked] = useState(false);
   const discount = product.salePrice
     ? Math.round((1 - product.salePrice / product.price) * 100)
@@ -33,9 +33,9 @@ export function ProductCard({ product, onOpen, singleColumn = false, onAdd }: { 
         <Text style={[styles.price, !!product.salePrice && styles.salePrice]}>{money(product.salePrice ?? product.price)}</Text>
         {!!product.salePrice && <Text style={styles.oldPrice}>{money(product.price)}</Text>}
       </View>
-      <Pressable accessibilityRole="button" onPress={onAdd} style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}>
-        <Ionicons name="bag-add-outline" size={16} color="#FFFFFF" />
-        <Text style={styles.addLabel}>Add to cart</Text>
+      <Pressable accessibilityRole="button" onPress={onOpen} style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}>
+        <Ionicons name={cartQuantity > 0 ? 'bag-check-outline' : 'bag-add-outline'} size={16} color="#FFFFFF" />
+        <Text style={styles.addLabel}>{cartQuantity > 0 ? `In cart · ${cartQuantity}` : 'Add to cart'}</Text>
       </Pressable>
     </View>
   );
