@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Product } from '@/data/catalog';
 
-const money = (amount: number) => `$${amount.toFixed(2)}`;
+const money = (amount: number) => `UGX ${Math.round(amount).toLocaleString('en-UG')}`;
 
 export function ProductCard({ product, onOpen, singleColumn = false, cartQuantity = 0 }: { product: Product; onOpen: () => void; singleColumn?: boolean; cartQuantity?: number }) {
   const [liked, setLiked] = useState(false);

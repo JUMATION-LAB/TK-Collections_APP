@@ -8,8 +8,12 @@ import { StatusBar } from 'expo-status-bar';
 
 import { ProductCard } from '@/components/home/product-card';
 import { catalog } from '@/data/catalog';
+import { calculateDeliveryPricing } from '@/data/delivery-zones';
 import type { Product } from '@/data/catalog';
 import { ProductDetail, PurchaseLine } from '@/components/home/product-detail';
+import { CartScreen, DeliveryDetailsScreen, type DeliverySelection } from '@/components/home/delivery-flow';
+import { CheckoutFlow } from '@/components/home/checkout-flow';
+import type { CheckoutOrder } from '@/components/home/checkout-service';
 import { supabase } from '@/lib/supabase';
 
 const tabs = ['Home', 'Cart', 'Profile', 'AI'] as const;
@@ -19,6 +23,7 @@ const promoSlides = [
   { title: 'Layer up in style', detail: 'Easy layers made for wherever you’re going.', image: require('../../../products image/zip-up-track-jacket/forest/front.png'), category: 'New' as const },
   { title: 'Find your everyday fit', detail: 'Fresh essentials, ready to wear.', image: require('../../../products image/city-bomber-jacket/olive/front.webp'), category: 'Trending' as const },
 ];
+const newCheckoutSession = () => `checkout_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
 
 function GlassTabBar({ active, onSelect, bottom }: { active: TabName; onSelect: (tab: TabName) => void; bottom: number }) {
   const icons = {
@@ -65,7 +70,7 @@ export function Storefront() {
   const [layout, setLayout] = useState<'Grid' | 'Single column'>('Grid');
   const [collection, setCollection] = useState('All');
   const [priceMin, setPriceMin] = useState('0');
-  const [priceMax, setPriceMax] = useState('200');
+  const [priceMax, setPriceMax] = useState('200000');
   const [filterOpen, setFilterOpen] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [draftLayout, setDraftLayout] = useState(layout);
@@ -75,7 +80,12 @@ export function Storefront() {
   const [detailStack, setDetailStack] = useState<Product[]>([]);
   const detailProduct = detailStack[detailStack.length - 1] ?? null;
   const [cart, setCart] = useState<PurchaseLine[]>([]);
-  const [checkout, setCheckout] = useState<PurchaseLine | null>(null);
+  const [deliverySelection, setDeliverySelection] = useState<DeliverySelection | null>(null);
+  const [deliveryMode, setDeliveryMode] = useState<'product' | 'cart' | null>(null);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [checkoutAfterDelivery, setCheckoutAfterDelivery] = useState(false);
+  const [checkoutSessionId, setCheckoutSessionId] = useState(newCheckoutSession);
+  const [pendingProductLine, setPendingProductLine] = useState<PurchaseLine | null>(null);
   const offers = catalog.some((item) => item.salePrice && item.salePrice < item.price);
   const visibleProducts = useMemo(() => catalog.filter((product) => {
     const matchesCategory = showAll || product.category === category;
@@ -86,7 +96,7 @@ export function Storefront() {
     const matchesCollection = collection === 'All' || product.collection === collection;
     return matchesCategory && matchesQuery && matchesSale && matchesPrice && matchesCollection;
   }), [category, collection, filterOnSale, priceMax, priceMin, query, showAll]);
-  const isHomeVisible = activeTab === 'Home' && !detailProduct && !checkout;
+  const isHomeVisible = activeTab === 'Home' && !detailProduct && !deliveryMode;
   const slideWidth = screenWidth - 34;
 
   useEffect(() => {
@@ -105,6 +115,11 @@ export function Storefront() {
     const back = BackHandler.addEventListener('hardwareBackPress', () => { setDetailStack((stack) => stack.slice(0, -1)); return true; });
     return () => back.remove();
   }, [detailStack.length]);
+  useEffect(() => {
+    if (!deliveryMode) return;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => { setDeliveryMode(null); setPendingProductLine(null); return true; });
+    return () => back.remove();
+  }, [deliveryMode]);
   useEffect(() => {
     if (!isHomeVisible || reducedMotion || bannerDragging) return;
     const timer = setTimeout(() => {
@@ -125,6 +140,44 @@ export function Storefront() {
     if (quantity <= 0) return items.filter((item) => !(item.product.id === line.product.id && item.color === line.color && item.size === line.size));
     return items.map((item) => item.product.id === line.product.id && item.color === line.color && item.size === line.size ? { ...item, quantity } : item);
   });
+  const openDeliveryForProduct = (line: PurchaseLine) => {
+    setPendingProductLine(line);
+    setDeliveryMode('product');
+    if (Platform.OS === 'web') window.history.pushState({ tkDelivery: true }, '', '#delivery');
+  };
+  const openDeliveryForCart = () => {
+    setPendingProductLine(null);
+    setDeliveryMode('cart');
+    if (Platform.OS === 'web') window.history.pushState({ tkDelivery: true }, '', '#delivery');
+  };
+  const closeDelivery = () => {
+    if (Platform.OS === 'web' && window.history.state?.tkDelivery) { window.history.back(); return; }
+    setDeliveryMode(null);
+    setPendingProductLine(null);
+    setCheckoutAfterDelivery(false);
+  };
+  const continueToCart = (selection: DeliverySelection) => {
+    setDeliverySelection(selection);
+    if (deliveryMode === 'product' && pendingProductLine) {
+      const line = pendingProductLine;
+      setCart((items) => {
+        const existing = items.find((item) => item.product.id === line.product.id && item.color === line.color && item.size === line.size);
+        if (!existing) return [...items, line];
+        return items.map((item) => item === existing ? { ...item, quantity: line.quantity } : item);
+      });
+      setDetailStack([]);
+      setActiveTab('Cart');
+    }
+    setDeliveryMode(null);
+    setPendingProductLine(null);
+    if (checkoutAfterDelivery && deliveryMode === 'cart' && selection.coordinates && !selection.isUnlisted) {
+      setCheckoutAfterDelivery(false);
+      setCheckoutOpen(true);
+    } else if (checkoutAfterDelivery && deliveryMode === 'cart') {
+      setCheckoutAfterDelivery(false);
+    }
+    if (Platform.OS === 'web') window.history.replaceState({ tkCart: true }, '', '#cart');
+  };
   const pushProduct = (item: Product) => {
     setDetailStack((stack) => [...stack, item]);
     if (Platform.OS === 'web') window.history.pushState({ tkProductDetail: true }, '', `#product-${item.id}`);
@@ -135,10 +188,13 @@ export function Storefront() {
   };
   useEffect(() => {
     if (Platform.OS !== 'web') return;
-    const handlePopState = () => setDetailStack((stack) => stack.slice(0, -1));
+    const handlePopState = () => {
+      if (deliveryMode) { setDeliveryMode(null); setPendingProductLine(null); return; }
+      setDetailStack((stack) => stack.slice(0, -1));
+    };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
+  }, [deliveryMode]);
 
   const logOut = async () => {
     await supabase.auth.signOut();
@@ -211,24 +267,32 @@ export function Storefront() {
           ListEmptyComponent={<Text style={styles.emptyText}>No clothes match that search. Try another name.</Text>}
         />
         </View>
+      ) : activeTab === 'Cart' ? (
+        <CartScreen cart={cart} delivery={deliverySelection} onChooseDelivery={openDeliveryForCart} onCheckout={() => {
+          if (!deliverySelection?.coordinates && !deliverySelection?.isUnlisted) {
+            setCheckoutAfterDelivery(true);
+            openDeliveryForCart();
+          } else if (!deliverySelection.isUnlisted) setCheckoutOpen(true);
+        }} onSetQuantity={setCartQuantity} onOpenProduct={pushProduct} />
       ) : (
         <View style={styles.placeholder}>
-          <View style={styles.placeholderIcon}><Ionicons name={activeTab === 'Cart' ? 'cart-outline' : activeTab === 'Profile' ? 'person-outline' : 'sparkles-outline'} size={28} color="#171717" /></View>
+          <View style={styles.placeholderIcon}><Ionicons name={activeTab === 'Profile' ? 'person-outline' : 'sparkles-outline'} size={28} color="#171717" /></View>
           <Text style={styles.placeholderTitle}>{activeTab}</Text>
-          <Text style={styles.placeholderText}>{activeTab === 'Profile' ? 'Your account details and orders will appear here.' : activeTab === 'Cart' ? (cart.length ? cart.map((line) => `${line.product.name} · ${line.color} / ${line.size} · Qty ${line.quantity}`).join('\n') : 'Your bag is ready for your next favorite.') : 'Your personal style assistant is coming soon.'}</Text>
+          <Text style={styles.placeholderText}>{activeTab === 'Profile' ? 'Your account details and orders will appear here.' : 'Your personal style assistant is coming soon.'}</Text>
           {activeTab === 'Profile' && <Pressable onPress={logOut} style={styles.signOut}><Text style={styles.signOutText}>Sign out</Text></Pressable>}
         </View>
       )}
-      {detailStack.map((product, index) => <View key={`${product.id}-${index}`} pointerEvents={index === detailStack.length - 1 ? 'auto' : 'none'} style={[styles.absolutePage, index !== detailStack.length - 1 && styles.hiddenPage]}><ProductDetail product={product} cart={cart} onBack={popProduct} onAdd={addToCart} onSetQuantity={setCartQuantity} onBuy={(line) => setCheckout(line)} onRecommend={pushProduct} /></View>)}
-      {checkout && <View style={styles.absolutePage}><SafeAreaView style={styles.checkout}><Pressable onPress={() => setCheckout(null)} style={styles.checkoutBack}><Ionicons name="arrow-back" size={22} color="#171717" /></Pressable><Text style={styles.checkoutTitle}>Checkout</Text><Text style={styles.checkoutText}>{checkout.product.name} · {checkout.color} / {checkout.size} · Qty {checkout.quantity}</Text><Text style={styles.checkoutPrice}>${((checkout.product.salePrice ?? checkout.product.price) * checkout.quantity).toFixed(2)}</Text><Pressable onPress={() => { addToCart(checkout); setCheckout(null); setDetailStack([]); setActiveTab('Cart'); }} style={styles.checkoutButton}><Text style={styles.checkoutButtonText}>Continue</Text></Pressable></SafeAreaView></View>}
-      {!detailProduct && !checkout && <GlassTabBar active={activeTab} onSelect={(tab) => { setActiveTab(tab); }} bottom={Math.max(insets.bottom, 10) + 8} />}
+      {detailStack.map((product, index) => <View key={`${product.id}-${index}`} pointerEvents={index === detailStack.length - 1 ? 'auto' : 'none'} style={[styles.absolutePage, index !== detailStack.length - 1 && styles.hiddenPage]}><ProductDetail product={product} cart={cart} onBack={popProduct} onAdd={addToCart} onSetQuantity={setCartQuantity} onBuy={openDeliveryForProduct} onRecommend={pushProduct} /></View>)}
+      {deliveryMode && <View style={styles.absolutePage}><DeliveryDetailsScreen mode={deliveryMode} productLine={deliveryMode === 'product' ? pendingProductLine : null} cart={cart} delivery={deliverySelection} onBack={closeDelivery} onContinue={continueToCart} /></View>}
+      {checkoutOpen && deliverySelection?.coordinates && !deliverySelection.isUnlisted && <View style={styles.absolutePage}><CheckoutFlow checkoutId={checkoutSessionId} lines={cart} delivery={deliverySelection} totals={{ currency: 'UGX', subtotal: cart.reduce((sum, line) => sum + line.product.price * line.quantity, 0), discount: cart.reduce((sum, line) => sum + Math.max(0, line.product.price - (line.product.salePrice ?? line.product.price)) * line.quantity, 0), deliveryFee: calculateDeliveryPricing(deliverySelection.coordinates).feeUgx ?? 0, total: cart.reduce((sum, line) => sum + (line.product.salePrice ?? line.product.price) * line.quantity, 0) + (calculateDeliveryPricing(deliverySelection.coordinates).feeUgx ?? 0) }} onBack={() => setCheckoutOpen(false)} onOrderCreated={(order: CheckoutOrder) => { if (order.checkoutId) { setCart([]); setCheckoutSessionId(newCheckoutSession()); } }} onContinueShopping={() => { setCheckoutOpen(false); setActiveTab('Home'); }} /></View>}
+      {!detailProduct && !deliveryMode && <GlassTabBar active={activeTab} onSelect={(tab) => { setActiveTab(tab); }} bottom={Math.max(insets.bottom, 10) + 8} />}
       <Modal visible={filterOpen} transparent animationType="slide" onRequestClose={() => setFilterOpen(false)}>
         <Pressable style={styles.scrim} onPress={() => { Keyboard.dismiss(); setFilterOpen(false); }} />
         <View style={[styles.sheet, { bottom: Platform.OS === 'ios' ? keyboardHeight : 0, paddingBottom: insets.bottom + 12, maxHeight: Platform.OS === 'ios' ? Math.max(260, screenHeight - keyboardHeight - insets.top - 24) : undefined }]}>
           <View style={styles.sheetHandle} />
           <ScrollView keyboardShouldPersistTaps="always" showsVerticalScrollIndicator={false} style={styles.sheetBody}>
             <Text style={styles.sheetTitle}>Filters</Text>
-            <Text style={styles.sheetLabel}>Price range</Text>
+            <Text style={styles.sheetLabel}>Price range · UGX</Text>
             <View style={styles.priceInputs}><TextInput keyboardType="numeric" value={draftMin} onChangeText={setDraftMin} style={styles.priceInput} placeholder="Min" /><Text style={styles.to}>to</Text><TextInput keyboardType="numeric" value={draftMax} onChangeText={setDraftMax} style={styles.priceInput} placeholder="Max" /></View>
             <Text style={styles.sheetLabel}>Collection</Text>
             <View style={styles.optionRow}>{['All','Men','Women','Unisex'].map((item) => <Pressable key={item} onPress={() => setDraftCollection(item)} style={[styles.option, draftCollection === item && styles.optionSelected]}><Text style={[styles.optionText, draftCollection === item && styles.optionSelectedText]}>{item}</Text></Pressable>)}</View>
@@ -236,7 +300,7 @@ export function Storefront() {
             <View style={styles.optionRow}>{(['Grid','Single column'] as const).map((item) => <Pressable key={item} onPress={() => setDraftLayout(item)} style={[styles.option, draftLayout === item && styles.optionSelected]}><Text style={[styles.optionText, draftLayout === item && styles.optionSelectedText]}>{item}</Text></Pressable>)}</View>
           </ScrollView>
           <View style={styles.sheetActions}>
-            <Pressable onPress={() => { setDraftMin('0'); setDraftMax('200'); setDraftCollection('All'); setDraftLayout('Grid'); }} style={styles.resetButton}><Text style={styles.resetText}>Reset</Text></Pressable>
+            <Pressable onPress={() => { setDraftMin('0'); setDraftMax('200000'); setDraftCollection('All'); setDraftLayout('Grid'); }} style={styles.resetButton}><Text style={styles.resetText}>Reset</Text></Pressable>
             <Pressable onPress={() => { setPriceMin(draftMin); setPriceMax(draftMax); setCollection(draftCollection); setLayout(draftLayout); setShowAll(true); Keyboard.dismiss(); setFilterOpen(false); }} style={styles.applyButton}><Text style={styles.applyText}>Apply</Text></Pressable>
           </View>
         </View>
@@ -301,13 +365,6 @@ const styles = StyleSheet.create({
   signOutText: { color: '#FFFFFF', fontFamily: 'Inter_600SemiBold', fontSize: 14 },
   absolutePage: { ...StyleSheet.absoluteFill, backgroundColor: '#FFFFFF', zIndex: 4 },
   hiddenPage: { display: 'none' },
-  checkout: { flex: 1, paddingHorizontal: 22, backgroundColor: '#FFFFFF' },
-  checkoutBack: { height: 48, justifyContent: 'center' },
-  checkoutTitle: { color: '#171717', fontFamily: 'Inter_700Bold', fontSize: 24, marginTop: 18 },
-  checkoutText: { color: '#55585C', fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 23, marginTop: 20 },
-  checkoutPrice: { color: '#171717', fontFamily: 'Inter_700Bold', fontSize: 21, marginTop: 14 },
-  checkoutButton: { height: 52, borderRadius: 28, backgroundColor: '#BDFF5F', alignItems: 'center', justifyContent: 'center', marginTop: 30 },
-  checkoutButtonText: { color: '#171717', fontFamily: 'Inter_600SemiBold', fontSize: 15 },
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.32)' },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 22, paddingTop: 12, backgroundColor: '#FFFFFF', borderTopLeftRadius: 26, borderTopRightRadius: 26 },
   sheetBody: { flexShrink: 1 },

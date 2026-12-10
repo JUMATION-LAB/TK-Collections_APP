@@ -35,7 +35,12 @@
       ],
       "expo-font",
       "@react-native-vector-icons/ionicons",
-      "expo-sqlite"
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow TK-Collections to use your location to set a delivery address."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
