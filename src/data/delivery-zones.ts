@@ -22,6 +22,11 @@ export const deliveryPricingConfig: {
   ],
 };
 
+export function setDeliveryPricingConfig(next: { origin: DeliveryCoordinates | null; bands: DeliveryPriceBand[] }) {
+  deliveryPricingConfig.origin = next.origin;
+  deliveryPricingConfig.bands = next.bands;
+}
+
 export type DeliveryPricing = {
   distanceMeters: number | null;
   feeUgx: number | null;

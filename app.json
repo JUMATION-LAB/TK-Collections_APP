@@ -11,6 +11,7 @@
       "icon": "./assets/expo.icon"
     },
     "android": {
+      "package": "com.jumatovu.tkcollections",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -35,6 +36,13 @@
       ],
       "expo-font",
       "@react-native-vector-icons/ionicons",
+      [
+        "expo-notifications",
+        {
+          "color": "#0067FF",
+          "defaultChannel": "orders"
+        }
+      ],
       [
         "expo-location",
         {

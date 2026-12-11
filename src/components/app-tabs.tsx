@@ -8,6 +8,7 @@ export default function AppTabs() {
   const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
 
   return (
+    
     <NativeTabs
       backgroundColor={colors.background}
       indicatorColor={colors.backgroundElement}

@@ -1,6 +1,7 @@
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { supabase } from '@/lib/supabase';
+import { createSignInNotification } from '@/components/home/notifications-service';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -8,7 +9,7 @@ export const authCallbackUrl = Linking.createURL('auth/callback', {
   scheme: 'tkcollections',
 });
 
-export async function signInWithGoogle() {
+export async function signInWithGoogle({ recordSignIn = true }: { recordSignIn?: boolean } = {}) {
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
@@ -26,6 +27,7 @@ export async function signInWithGoogle() {
   }
 
   await completeAuthCallback(result.url);
+  if (recordSignIn) void createSignInNotification().catch((cause) => console.warn('Sign-in notification was not recorded.', cause instanceof Error ? cause.message : 'Unknown error'));
   return { cancelled: false };
 }
 

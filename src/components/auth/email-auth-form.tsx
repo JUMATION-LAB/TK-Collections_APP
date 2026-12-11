@@ -15,11 +15,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 
 import { supabase } from '@/lib/supabase';
+import { createSignInNotification } from '@/components/home/notifications-service';
 
 type Mode = 'signup' | 'signin';
 
 const ink = '#171717';
-const blue = '#0067FF';
+const blue = '#0067FF';                           
 const lime = '#BDFF5F';
 
 export function EmailAuthForm() {
@@ -55,7 +56,10 @@ export function EmailAuthForm() {
           options: { emailRedirectTo: 'tkcollections://auth/callback' },
         });
         if (error) throw error;
-        if (data.session) router.replace('/home');
+        if (data.session) {
+          void createSignInNotification().catch((cause) => console.warn('Sign-in notification was not recorded.', cause instanceof Error ? cause.message : 'Unknown error'));
+          router.replace('/home');
+        }
         else {
           setConfirmationPending(true);
           setMessage('Check your email to confirm your account');
@@ -63,6 +67,7 @@ export function EmailAuthForm() {
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
         if (error) throw error;
+        void createSignInNotification().catch((cause) => console.warn('Sign-in notification was not recorded.', cause instanceof Error ? cause.message : 'Unknown error'));
         router.replace('/home');
       }
     } catch (error) {

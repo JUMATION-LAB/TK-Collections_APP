@@ -1,14 +1,15 @@
 import Ionicons from '@react-native-vector-icons/ionicons';
 import { Image } from 'expo-image';
-import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, BackHandler, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { DeliverySelection } from '@/components/home/delivery-flow';
 import type { PurchaseLine } from '@/components/home/product-detail';
+import { CardEntryForm } from '@/components/home/card-entry-form';
 import { CHECKOUT_TEST_MODE, createOrderOnce, findCheckoutAttempt, getPayerNumberPrefill, getPaymentAttempt, resolveTestPayment, startPaymentAttempt } from '@/components/home/checkout-service';
 import type { CheckoutOrder, PaymentAttempt, PaymentMethod } from '@/components/home/checkout-service';
+import { getPaymentPreferences, setDefaultPaymentMethod, type SavedPaymentCard } from '@/components/home/payment-methods';
 
 type CheckoutTotals = { currency: 'UGX'; subtotal: number; discount: number; deliveryFee: number; total: number };
 type CheckoutFlowProps = {
@@ -21,26 +22,8 @@ type CheckoutFlowProps = {
   onContinueShopping: () => void;
 };
 
-type SavedTestCard = { brand: 'Visa'; last4: string; reference: string; cardholder: string };
 const currencyUGX = (value: number) => `UGX ${Math.round(value).toLocaleString('en-UG')}`;
 const lineImage = (line: PurchaseLine) => line.product.variants.find((variant) => variant.color === line.color)?.images[0] ?? line.product.image;
-const isValidVisaCardNumber = (digits: string) => {
-  if (!digits.startsWith('4') || ![13, 16, 19].includes(digits.length)) return false;
-
-  let sum = 0;
-  let doubleDigit = false;
-  for (let index = digits.length - 1; index >= 0; index -= 1) {
-    let digit = Number(digits[index]);
-    if (doubleDigit) {
-      digit *= 2;
-      if (digit > 9) digit -= 9;
-    }
-    sum += digit;
-    doubleDigit = !doubleDigit;
-  }
-  return sum % 10 === 0;
-};
-const formatCardNumber = (digits: string) => digits.replace(/\D/g, '').replace(/(.{4})/g, '$1 ').trim();
 
 export function CheckoutFlow({ lines, delivery, checkoutId, totals, onBack, onOrderCreated, onContinueShopping }: CheckoutFlowProps) {
   const insets = useSafeAreaInsets();
@@ -51,11 +34,7 @@ export function CheckoutFlow({ lines, delivery, checkoutId, totals, onBack, onOr
   const [selectorOpen, setSelectorOpen] = useState(false);
   const [screen, setScreen] = useState<'method' | 'mobile' | 'card-entry' | 'card-waiting' | 'mobile-waiting' | 'success' | 'details'>('method');
   const [payerNumber, setPayerNumber] = useState('');
-  const [cardholder, setCardholder] = useState('');
-  const [cardNumber, setCardNumber] = useState('');
-  const [expiry, setExpiry] = useState('');
-  const [securityCode, setSecurityCode] = useState('');
-  const [savedCard, setSavedCard] = useState<SavedTestCard | null>(null);
+  const [savedCard, setSavedCard] = useState<SavedPaymentCard | null>(null);
   const [attempt, setAttempt] = useState<PaymentAttempt | null>(null);
   const [order, setOrder] = useState<CheckoutOrder | null>(null);
   const [busy, setBusy] = useState(false);
@@ -65,6 +44,18 @@ export function CheckoutFlow({ lines, delivery, checkoutId, totals, onBack, onOr
   useEffect(() => {
     let active = true;
     void getPayerNumberPrefill().then((value) => { if (active && value) setPayerNumber((current) => current || value); }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void getPaymentPreferences().then((preferences) => {
+      if (!active) return;
+      const card = preferences.cards.find((item) => item.id === preferences.defaultCardId) ?? preferences.cards[0] ?? null;
+      setSavedCard(card);
+      setMethod(preferences.preferredMethod === 'card' && !card ? 'cash' : preferences.preferredMethod);
+      setDraftMethod(preferences.preferredMethod === 'card' && !card ? 'cash' : preferences.preferredMethod);
+    }).catch(() => undefined);
     return () => { active = false; };
   }, []);
 
@@ -187,39 +178,6 @@ export function CheckoutFlow({ lines, delivery, checkoutId, totals, onBack, onOr
     if (approvedAttempt) await finishOrder(approvedAttempt.method, approvedAttempt.id);
   };
 
-  const addSandboxCard = () => {
-    const digits = cardNumber.replace(/\D/g, '');
-    if (!isValidVisaCardNumber(digits)) {
-      setError('Enter a valid Visa card number. Check the digits and try again.');
-      return;
-    }
-    if (!cardholder.trim() || digits !== '4242424242424242' || !/^\d{2}\/\d{2}$/.test(expiry) || !/^\d{3,4}$/.test(securityCode)) {
-      setError('Test mode accepts the sample Visa 4242 4242 4242 4242, a future MM/YY, and a 3-digit test code.');
-      return;
-    }
-    setSavedCard({ brand: 'Visa', last4: '4242', reference: `testcard_${Date.now().toString(36)}`, cardholder: cardholder.trim() });
-    setCardNumber('');
-    setExpiry('');
-    setSecurityCode('');
-    setError('');
-    setDraftMethod('card');
-    setScreen('method');
-    setSelectorOpen(true);
-  };
-
-  const updateCardNumber = (value: string) => {
-    const previousDigits = cardNumber.replace(/\D/g, '');
-    const digits = value.replace(/\D/g, '').slice(0, 19);
-    setCardNumber(formatCardNumber(digits));
-
-    if ([13, 16, 19].includes(digits.length) && digits.length > previousDigits.length && !isValidVisaCardNumber(digits)) {
-      setError('Invalid Visa number. Check the final digit and try again.');
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined);
-    } else if (error.startsWith('Invalid Visa number.')) {
-      setError('');
-    }
-  };
-
   const closeSelector = () => setSelectorOpen(false);
   const chooseDraftMethod = (next: PaymentMethod) => {
     if (next === 'card' && !savedCard) {
@@ -237,6 +195,7 @@ export function CheckoutFlow({ lines, delivery, checkoutId, totals, onBack, onOr
   };
   const confirmMethod = () => {
     setMethod(draftMethod);
+    void setDefaultPaymentMethod(draftMethod, draftMethod === 'card' ? savedCard?.id : null).catch((cause) => setError(cause instanceof Error ? cause.message : 'Your checkout preference could not be saved.'));
     closeSelector();
   };
 
@@ -322,7 +281,7 @@ export function CheckoutFlow({ lines, delivery, checkoutId, totals, onBack, onOr
 
       {screen === 'method' && <>
         <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
-          {CHECKOUT_TEST_MODE && <View style={s.testBanner}><Ionicons name="flask-outline" size={17} color="#0067FF" /><Text style={s.testBannerText}>TEST MODE · simulated payments and local test orders</Text></View>}
+          {CHECKOUT_TEST_MODE && <View style={s.testBanner}><Ionicons name="flask-outline" size={17} color="#0067FF" /><Text style={s.testBannerText}>TEST MODE · electronic payments are simulated; cash orders are saved live</Text></View>}
           <Text style={s.sectionTitle}>Payment method</Text>
           <Pressable accessibilityRole="button" accessibilityLabel={`Payment method, ${paymentTitle}`} onPress={() => { setDraftMethod(method); setSelectorOpen(true); }} style={s.methodButton}>
             <View style={s.methodIcon}><Ionicons name={paymentIcon} size={21} color="#171717" /></View>
@@ -374,25 +333,7 @@ export function CheckoutFlow({ lines, delivery, checkoutId, totals, onBack, onOr
         </ScrollView>
       </KeyboardAvoidingView>}
 
-      {screen === 'card-entry' && <KeyboardAvoidingView style={s.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={insets.top + 58}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.formBody}>
-          <Text style={s.formTitle}>Add new card</Text>
-          {CHECKOUT_TEST_MODE ? <Text style={s.testNotice}>TEST CARD ONLY · Card details stay in this screen and are discarded after adding. Do not enter a real card.</Text> : <Text style={s.testNotice}>Secure card entry is provided by the configured payment service.</Text>}
-          <View style={s.cardPreview}>
-            <View style={s.cardPreviewTop}><Ionicons name="card" size={23} color="#BDFF5F" /><Text style={s.cardPreviewBrand}>VISA</Text></View>
-            <Text style={s.cardPreviewNumber}>{cardNumber || '••••  ••••  ••••  ••••'}</Text>
-            <View style={s.cardPreviewBottom}>
-              <View style={s.cardPreviewHolder}><Text style={s.cardPreviewCaption}>CARDHOLDER</Text><Text numberOfLines={1} style={s.cardPreviewValue}>{cardholder.trim() || 'YOUR NAME'}</Text></View>
-              <View><Text style={s.cardPreviewCaption}>VALID THRU</Text><Text style={s.cardPreviewValue}>{expiry || 'MM/YY'}</Text></View>
-            </View>
-          </View>
-          <TextInput accessibilityLabel="Cardholder name" value={cardholder} onChangeText={setCardholder} placeholder="Cardholder name" placeholderTextColor="#898B8F" style={s.input} autoCapitalize="words" />
-          <TextInput accessibilityLabel="Card number" value={cardNumber} onChangeText={updateCardNumber} placeholder="Card number" placeholderTextColor="#898B8F" keyboardType="number-pad" style={s.input} maxLength={23} />
-          <View style={s.phoneRow}><TextInput accessibilityLabel="Expiry date" value={expiry} onChangeText={(value) => { const digits = value.replace(/\D/g, '').slice(0, 4); setExpiry(digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits); }} placeholder="MM/YY" placeholderTextColor="#898B8F" style={[s.input, s.halfInput]} maxLength={5} /><TextInput accessibilityLabel="Security code" value={securityCode} onChangeText={(value) => setSecurityCode(value.replace(/\D/g, '').slice(0, 4))} placeholder="CVC" placeholderTextColor="#898B8F" keyboardType="number-pad" style={[s.input, s.halfInput]} maxLength={4} /></View>
-          {error ? <Text accessibilityRole="alert" accessibilityLiveRegion="assertive" style={s.error}>{error}</Text> : null}
-          <Pressable accessibilityRole="button" onPress={addSandboxCard} style={s.primaryButton}><Text style={s.primaryText}>Add card</Text></Pressable>
-        </ScrollView>
-      </KeyboardAvoidingView>}
+      {screen === 'card-entry' && <CardEntryForm onBack={() => { setError(''); setScreen('method'); setSelectorOpen(true); }} onSaved={(card) => { setSavedCard(card); setError(''); setDraftMethod('card'); setScreen('method'); setSelectorOpen(true); }} />}
 
       {(screen === 'mobile-waiting' || screen === 'card-waiting') && <ScrollView contentContainerStyle={s.waitingBody}>
         <View style={s.waitIcon}><Ionicons name={declined ? 'close' : 'phone-portrait-outline'} size={35} color={declined ? '#A14A22' : '#171717'} /></View>
@@ -445,8 +386,8 @@ function SuccessScreen({ order, onDetails, onContinue }: { order: CheckoutOrder;
     <ScrollView contentContainerStyle={s.successBody}>
       <View style={s.successCheck}><Ionicons name="checkmark" size={54} color="#171717" /></View>
       <Text style={s.successTitle}>Order Confirmed!</Text>
-      <Text style={s.successMessage}>{CHECKOUT_TEST_MODE ? (order.paymentMethod === 'cash' ? `Test order placed. In a live order, pay ${currencyUGX(order.total)} on delivery.` : 'Test payment approved. No money was collected.') : order.paymentMethod === 'cash' ? `Your order is placed. Pay ${currencyUGX(order.total)} on delivery.` : 'Payment received. Your order is confirmed.'}</Text>
-      {CHECKOUT_TEST_MODE && <Text style={s.testNotice}>TEST MODE · This confirmation is simulated and is not a live order.</Text>}
+      <Text style={s.successMessage}>{CHECKOUT_TEST_MODE && order.paymentMethod !== 'cash' ? 'Test payment approved. No money was collected.' : order.paymentMethod === 'cash' ? `Your order is placed. Pay ${currencyUGX(order.total)} on delivery.` : 'Payment received. Your order is confirmed.'}</Text>
+      {CHECKOUT_TEST_MODE && order.paymentMethod !== 'cash' && <Text style={s.testNotice}>TEST MODE · This confirmation is simulated and is not a live order.</Text>}
       <View style={s.orderCard}>
         <Text style={s.orderNumber}>Order {order.id}</Text>
         {order.lines.map((line) => <View key={`${line.product.id}-${line.color}-${line.size}`} style={s.orderProduct}><View style={s.orderImageWrap}><Image source={lineImage(line)} contentFit="contain" style={s.orderImage} /></View><View style={s.orderCopy}><Text style={s.optionTitle}>{line.product.name}</Text><Text style={s.optionSubtitle}>{line.color} · Size {line.size} · Qty {line.quantity}</Text><Text style={s.summaryValue}>{currencyUGX((line.product.salePrice ?? line.product.price) * line.quantity)}</Text></View></View>)}
@@ -458,20 +399,20 @@ function SuccessScreen({ order, onDetails, onContinue }: { order: CheckoutOrder;
   </SafeAreaView>;
 }
 
-function OrderDetailsScreen({ order, onBack }: { order: CheckoutOrder; onBack: () => void }) {
+export function OrderDetailsScreen({ order, onBack }: { order: CheckoutOrder; onBack: () => void }) {
   return <SafeAreaView style={s.safe} edges={['top']}>
     <View style={s.header}><Pressable accessibilityRole="button" onPress={onBack} style={s.back}><Ionicons name="arrow-back" size={22} color="#171717" /></Pressable><Text style={s.headerTitle}>Order details</Text><View style={s.back} /></View>
     <ScrollView contentContainerStyle={s.body}>
       <Text style={s.successTitle}>Order {order.id}</Text>
       {order.lines.map((line) => <View key={`${line.product.id}-${line.color}-${line.size}`} style={s.orderProduct}><View style={s.orderImageWrap}><Image source={lineImage(line)} contentFit="contain" style={s.orderImage} /></View><View style={s.orderCopy}><Text style={s.optionTitle}>{line.product.name}</Text><Text style={s.optionSubtitle}>{line.color} · Size {line.size} · Qty {line.quantity}</Text><Text style={s.summaryValue}>{currencyUGX((line.product.salePrice ?? line.product.price) * line.quantity)}</Text></View></View>)}
-      <View style={s.summary}><Text style={s.summaryTitle}>Delivery</Text><Text style={s.optionTitle}>{order.delivery.addressLabel}</Text>{order.delivery.street ? <Text style={s.optionSubtitle}>{order.delivery.street}</Text> : null}{order.delivery.recipientName ? <Text style={s.optionSubtitle}>Recipient: {order.delivery.recipientName} · {order.delivery.recipientPhone}</Text> : null}<View style={s.divider} /><SummaryLine label="Products" value={currencyUGX(order.subtotal)} />{order.discount > 0 && <SummaryLine label="Discount" value={`−${currencyUGX(order.discount)}`} green />}<SummaryLine label="Delivery" value={currencyUGX(order.deliveryFee)} bold /><SummaryLine label="Total" value={currencyUGX(order.total)} bold /><Text style={s.optionSubtitle}>{order.paymentStatus === 'due_on_delivery' ? 'Payment due on delivery' : order.paymentStatus === 'test_approved' ? 'Simulated test approval · no money collected' : 'Payment received'}</Text></View>
+      <View style={s.summary}><Text style={s.summaryTitle}>Delivery</Text><Text style={s.optionTitle}>{order.delivery.addressLabel}</Text>{order.delivery.street ? <Text style={s.optionSubtitle}>{order.delivery.street}</Text> : null}{order.delivery.recipientName ? <Text style={s.optionSubtitle}>Recipient: {order.delivery.recipientName} · {order.delivery.recipientPhone}</Text> : null}<View style={s.divider} /><SummaryLine label="Products" value={currencyUGX(order.subtotal)} />{order.discount > 0 ? <SummaryLine label="Discount" value={`−${currencyUGX(order.discount)}`} /> : null}<SummaryLine label="Delivery" value={currencyUGX(order.deliveryFee)} /><SummaryLine label="Total" value={currencyUGX(order.total)} bold /><View style={s.divider} /><SummaryLine label="Order status" value="Order confirmed" /><SummaryLine label="Payment method" value={order.paymentMethod === 'cash' ? 'Cash on delivery' : order.paymentMethod === 'mobile_money' ? 'Mobile money' : 'Visa'} /><SummaryLine label="Payment status" value={order.paymentStatus === 'due_on_delivery' ? 'Pay on delivery' : order.paymentStatus === 'test_approved' ? 'Test approval · no money collected' : 'Paid'} /></View>
     </ScrollView>
   </SafeAreaView>;
 }
 
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#FFFFFF' }, fill: { flex: 1 }, header: { height: 58, paddingHorizontal: 17, borderBottomWidth: 1, borderBottomColor: '#F0F0ED', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, back: { width: 42, height: 42, alignItems: 'flex-start', justifyContent: 'center' }, headerTitle: { fontFamily: 'Inter_700Bold', fontSize: 22, lineHeight: 28, color: '#171717' },
-  body: { padding: 18, gap: 15, paddingBottom: 26 }, testBanner: { minHeight: 39, paddingHorizontal: 11, borderRadius: 11, backgroundColor: '#EEF5FF', flexDirection: 'row', alignItems: 'center', gap: 8 }, testBannerText: { flex: 1, fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 17, color: '#164DA0' }, sectionTitle: { marginTop: 5, fontFamily: 'Inter_700Bold', fontSize: 18, lineHeight: 24, color: '#171717' }, methodButton: { minHeight: 66, paddingHorizontal: 13, borderRadius: 15, borderWidth: 1, borderColor: '#E5E5E1', flexDirection: 'row', alignItems: 'center', gap: 11 }, methodIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#F4F3F0', alignItems: 'center', justifyContent: 'center' }, methodTitle: { flex: 1, fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 22, color: '#171717' },
+  body: { padding: 18, gap: 15, paddingBottom: 120 }, testBanner: { minHeight: 39, paddingHorizontal: 11, borderRadius: 11, backgroundColor: '#EEF5FF', flexDirection: 'row', alignItems: 'center', gap: 8 }, testBannerText: { flex: 1, fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 17, color: '#164DA0' }, sectionTitle: { marginTop: 5, fontFamily: 'Inter_700Bold', fontSize: 18, lineHeight: 24, color: '#171717' }, methodButton: { minHeight: 66, paddingHorizontal: 13, borderRadius: 15, borderWidth: 1, borderColor: '#E5E5E1', flexDirection: 'row', alignItems: 'center', gap: 11 }, methodIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#F4F3F0', alignItems: 'center', justifyContent: 'center' }, methodTitle: { flex: 1, fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 22, color: '#171717' },
   summary: { padding: 15, borderRadius: 17, backgroundColor: '#F7F8F3', gap: 12 }, summaryTitle: { fontFamily: 'Inter_700Bold', fontSize: 18, lineHeight: 24, color: '#171717', marginBottom: 2 }, summaryLine: { minHeight: 24, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }, summaryLabel: { flex: 1, fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 21, color: '#55585C' }, summaryValue: { fontFamily: 'Inter_500Medium', fontSize: 15, lineHeight: 21, color: '#171717' }, bold: { fontFamily: 'Inter_700Bold', fontSize: 16, lineHeight: 22, color: '#171717' }, greenText: { color: '#358047' }, divider: { height: StyleSheet.hairlineWidth, backgroundColor: '#DCDDD7', marginVertical: 1 }, deliverySummary: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 }, deliveryText: { flex: 1, fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 20, color: '#55585C' }, linesPreview: { gap: 5 }, previewLine: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 18, color: '#777A7E' },
   footer: { paddingHorizontal: 18, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#F0F0ED', backgroundColor: '#FFFFFF', gap: 8 }, primaryButton: { minHeight: 54, paddingHorizontal: 16, borderRadius: 28, backgroundColor: '#BDFF5F', alignItems: 'center', justifyContent: 'center' }, primaryText: { fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 22, color: '#171717', textAlign: 'center' }, disabled: { opacity: 0.55 }, secondaryButton: { minHeight: 50, borderRadius: 26, borderWidth: 1, borderColor: '#DADDE2', alignItems: 'center', justifyContent: 'center' }, secondaryText: { fontFamily: 'Inter_600SemiBold', fontSize: 15, lineHeight: 21, color: '#171717' }, error: { fontFamily: 'Inter_500Medium', fontSize: 14, lineHeight: 20, color: '#A14A22' },
   formBody: { flexGrow: 1, padding: 19, gap: 14, paddingBottom: 28 }, formTitle: { fontFamily: 'Inter_700Bold', fontSize: 23, lineHeight: 30, color: '#171717', textAlign: 'center', marginTop: 12 }, formCaption: { fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 22, color: '#686B6F', textAlign: 'center', marginBottom: 9 }, phoneRow: { flexDirection: 'row', gap: 10 }, countryCode: { minHeight: 55, width: 112, borderWidth: 1, borderColor: '#DFE0DD', borderRadius: 13, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }, countryFlag: { fontSize: 19 }, countryText: { fontFamily: 'Inter_600SemiBold', fontSize: 16, color: '#171717' }, phoneInput: { flex: 1, minHeight: 55, paddingHorizontal: 14, borderWidth: 1, borderColor: '#DFE0DD', borderRadius: 13, color: '#171717', fontFamily: 'Inter_400Regular', fontSize: 16 }, textButton: { minHeight: 46, alignItems: 'center', justifyContent: 'center' }, linkText: { fontFamily: 'Inter_600SemiBold', fontSize: 15, lineHeight: 21, color: '#0067FF' },

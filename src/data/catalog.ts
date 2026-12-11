@@ -7,7 +7,7 @@ export type Product = {
   salePrice?: number;
   rating: number;
   reviews: number;
-  image: number;
+  image: number | string;
   collection: 'Men' | 'Women' | 'Unisex';
   variants: ProductVariant[];
 }; 
@@ -16,7 +16,7 @@ export type ProductVariant = {
   color: string;
   swatch: string;
   stock: Record<string, number>;
-  images: number[];
+  images: (number | string)[];
 };
 
 // Local merchandising and inventory fixture until product data is connected to Supabase.

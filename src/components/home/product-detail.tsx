@@ -5,15 +5,14 @@ import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-n
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { Product, ProductVariant } from '@/data/catalog';
-import { catalog } from '@/data/catalog';
 
 const currencyUGX = (value: number) => `UGX ${Math.round(value).toLocaleString('en-UG')}`;
 
 export type PurchaseLine = { product: Product; color: string; size: string; quantity: number };
 
-export function ProductDetail({ product, cart, onBack, onAdd, onSetQuantity, onBuy, onRecommend }: {
+export function ProductDetail({ product, catalog, cart, onBack, onAdd, onSetQuantity, onBuy, onRecommend }: {
   product: Product; onBack: () => void; onAdd: (line: PurchaseLine) => void;
-  cart: PurchaseLine[]; onSetQuantity: (line: PurchaseLine, quantity: number) => void;
+  catalog: Product[]; cart: PurchaseLine[]; onSetQuantity: (line: PurchaseLine, quantity: number) => void;
   onBuy: (line: PurchaseLine) => void; onRecommend: (item: Product) => void;
 }) {
   const [variant, setVariant] = useState<ProductVariant>(product.variants[0]);

@@ -6,7 +6,8 @@ import { ActivityIndicator, Keyboard, Linking, Platform, Pressable, ScrollView, 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { calculateDeliveryPricing, type DeliveryCoordinates } from '@/data/delivery-zones';
-import { sellerContact } from '@/data/seller-contact';
+import { sellerContact as fallbackSellerContact } from '@/data/seller-contact';
+import type { SellerContact } from '@/data/storefront-settings';
 import { reverseGeocode, type PlaceResult } from '@/lib/places';
 import { usePlaceSearch } from '@/hooks/use-place-search';
 
@@ -24,6 +25,7 @@ const DEFAULT_MAP_DELTA = { latitudeDelta: 0.018, longitudeDelta: 0.018 };
 
 type LocationPickerProps = {
   initialPoint: ConfirmedDeliveryPoint | null;
+  sellerContact?: SellerContact;
   onClose: () => void;
   onConfirm: (point: ConfirmedDeliveryPoint) => void;
 };
@@ -36,7 +38,7 @@ function locationFixAge(timestamp: number) {
   return Math.max(0, Date.now() - timestamp);
 }
 
-export function LocationPicker({ initialPoint, onClose, onConfirm }: LocationPickerProps) {
+export function LocationPicker({ initialPoint, sellerContact = fallbackSellerContact, onClose, onConfirm }: LocationPickerProps) {
   const insets = useSafeAreaInsets();
   const { height: screenHeight } = useWindowDimensions();
   const mapRef = useRef<MapView>(null);

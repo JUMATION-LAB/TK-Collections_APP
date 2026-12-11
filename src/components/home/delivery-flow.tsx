@@ -4,7 +4,8 @@ import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { sellerContact } from '@/data/seller-contact';
+import { sellerContact as fallbackSellerContact } from '@/data/seller-contact';
+import type { SellerContact } from '@/data/storefront-settings';
 import { calculateDeliveryPricing, type DeliveryCoordinates } from '@/data/delivery-zones';
 import type { Product } from '@/data/catalog';
 import type { PurchaseLine } from '@/components/home/product-detail';
@@ -26,6 +27,7 @@ type DeliveryDetailsProps = {
   productLine: PurchaseLine | null;
   cart: PurchaseLine[];
   delivery: DeliverySelection | null;
+  sellerContact?: SellerContact;
   onBack: () => void;
   onContinue: (selection: DeliverySelection) => void;
 };
@@ -33,7 +35,7 @@ type DeliveryDetailsProps = {
 const currencyUGX = (value: number) => `UGX ${value.toLocaleString('en-UG')}`;
 const lineImage = (line: PurchaseLine) => line.product.variants.find((variant) => variant.color === line.color)?.images[0] ?? line.product.image;
 
-export function DeliveryDetailsScreen({ mode, productLine, cart, delivery, onBack, onContinue }: DeliveryDetailsProps) {
+export function DeliveryDetailsScreen({ mode, productLine, cart, delivery, sellerContact = fallbackSellerContact, onBack, onContinue }: DeliveryDetailsProps) {
   const [recipientOpen, setRecipientOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [street, setStreet] = useState(delivery?.street ?? '');
@@ -77,7 +79,7 @@ export function DeliveryDetailsScreen({ mode, productLine, cart, delivery, onBac
   const saveRecipient = () => setRecipientOpen(false);
   const whatsappUrl = `https://wa.me/${sellerContact.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(`Hi TK-Collections, I need a delivery quote for ${areaName || 'my area'}.`)}`;
 
-  if (pickerOpen) return <LocationPicker initialPoint={confirmedPoint ?? savedPoint} onClose={() => setPickerOpen(false)} onConfirm={(point) => { setConfirmedPoint(point); setSavedPoint(point); setLocationUnlisted(false); setStreet(''); placeSearch.clear(); setPickerOpen(false); }} />;
+  if (pickerOpen) return <LocationPicker initialPoint={confirmedPoint ?? savedPoint} sellerContact={sellerContact} onClose={() => setPickerOpen(false)} onConfirm={(point) => { setConfirmedPoint(point); setSavedPoint(point); setLocationUnlisted(false); setStreet(''); placeSearch.clear(); setPickerOpen(false); }} />;
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -154,9 +156,10 @@ type CartScreenProps = {
   onCheckout: () => void;
   onSetQuantity: (line: PurchaseLine, quantity: number) => void;
   onOpenProduct: (product: Product) => void;
+  sellerContact?: SellerContact;
 };
 
-export function CartScreen({ cart, delivery, onChooseDelivery, onCheckout, onSetQuantity, onOpenProduct }: CartScreenProps) {
+export function CartScreen({ cart, delivery, sellerContact = fallbackSellerContact, onChooseDelivery, onCheckout, onSetQuantity, onOpenProduct }: CartScreenProps) {
   const discount = cart.reduce((sum, line) => sum + Math.max(0, line.product.price - (line.product.salePrice ?? line.product.price)) * line.quantity, 0);
   const subtotal = cart.reduce((sum, line) => sum + (line.product.salePrice ?? line.product.price) * line.quantity, 0);
   const pricing = delivery?.coordinates ? calculateDeliveryPricing(delivery.coordinates) : null;
@@ -177,7 +180,7 @@ export function CartScreen({ cart, delivery, onChooseDelivery, onCheckout, onSet
             </View>
           </View>
         )) : <View style={styles.emptyCart}><Ionicons name="bag-outline" size={34} color="#777A7E" /><Text style={styles.emptyTitle}>Your cart is empty</Text><Text style={styles.muted}>Your next favorite is waiting.</Text></View>}
-
+ 
         {cart.length > 0 && <View style={styles.totals}>
           <Text style={styles.sectionTitle}>Order summary</Text>
           <View style={styles.totalLine}><Text style={styles.totalLabel}>Products</Text><Text style={styles.totalValue}>{currencyUGX(subtotal + discount)}</Text></View>
