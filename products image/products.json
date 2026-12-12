@@ -1,0 +1,194 @@
+[
+  {
+    "id": "city-bomber-jacket",
+    "name": "City Bomber Jacket",
+    "variants": [
+      {
+        "colorName": "Black",
+        "swatchHex": "#1B1D1F",
+        "front": "city-bomber-jacket/black/front.webp",
+        "back": "city-bomber-jacket/black/back.webp"
+      },
+      {
+        "colorName": "Olive",
+        "swatchHex": "#626E48",
+        "front": "city-bomber-jacket/olive/front.webp",
+        "back": "city-bomber-jacket/olive/back.webp"
+      },
+      {
+        "colorName": "Sand",
+        "swatchHex": "#C8B58F",
+        "front": "city-bomber-jacket/sand/front.webp",
+        "back": "city-bomber-jacket/sand/back.webp"
+      }
+    ]
+  },
+  {
+    "id": "classic-pullover-hoodie",
+    "name": "Classic Pullover Hoodie",
+    "variants": [
+      {
+        "colorName": "Red",
+        "swatchHex": "#E21824",
+        "front": "classic-pullover-hoodie/red/front.webp",
+        "back": "classic-pullover-hoodie/red/back.webp"
+      },
+      {
+        "colorName": "Charcoal",
+        "swatchHex": "#34363A",
+        "front": "classic-pullover-hoodie/charcoal/front.webp",
+        "back": "classic-pullover-hoodie/charcoal/back.webp"
+      },
+      {
+        "colorName": "Cream",
+        "swatchHex": "#E8DDC5",
+        "front": "classic-pullover-hoodie/cream/front.webp",
+        "back": "classic-pullover-hoodie/cream/back.webp"
+      }
+    ]
+  },
+  {
+    "id": "everyday-boxy-tee",
+    "name": "Everyday Boxy Tee",
+    "variants": [
+      {
+        "colorName": "White",
+        "swatchHex": "#F5F4EF",
+        "front": "everyday-boxy-tee/white/front.webp",
+        "back": "everyday-boxy-tee/white/back.webp"
+      },
+      {
+        "colorName": "Black",
+        "swatchHex": "#17191B",
+        "front": "everyday-boxy-tee/black/front.webp",
+        "back": "everyday-boxy-tee/black/back.webp"
+      },
+      {
+        "colorName": "Cobalt",
+        "swatchHex": "#2456C5",
+        "front": "everyday-boxy-tee/cobalt/front.webp",
+        "back": "everyday-boxy-tee/cobalt/back.webp"
+      }
+    ]
+  },
+  {
+    "id": "relaxed-cargo-pants",
+    "name": "Relaxed Cargo Pants",
+    "variants": [
+      {
+        "colorName": "Olive",
+        "swatchHex": "#69714F",
+        "front": "relaxed-cargo-pants/olive/front.webp",
+        "back": "relaxed-cargo-pants/olive/back.webp"
+      },
+      {
+        "colorName": "Stone",
+        "swatchHex": "#B8B3A7",
+        "front": "relaxed-cargo-pants/stone/front.webp",
+        "back": "relaxed-cargo-pants/stone/back.webp"
+      },
+      {
+        "colorName": "Black",
+        "swatchHex": "#202120",
+        "front": "relaxed-cargo-pants/black/front.webp",
+        "back": "relaxed-cargo-pants/black/back.webp"
+      }
+    ]
+  },
+  {
+    "id": "zip-up-track-jacket",
+    "name": "Zip-up Track Jacket",
+    "variants": [
+      {
+        "colorName": "Navy",
+        "swatchHex": "#19233D",
+        "front": "zip-up-track-jacket/navy/front.webp",
+        "back": "zip-up-track-jacket/navy/back.webp"
+      },
+      {
+        "colorName": "Forest",
+        "swatchHex": "#355641",
+        "front": "zip-up-track-jacket/forest/front.webp",
+        "back": "zip-up-track-jacket/forest/back.webp"
+      },
+      {
+        "colorName": "Slate",
+        "swatchHex": "#737A82",
+        "front": "zip-up-track-jacket/slate/front.webp",
+        "back": "zip-up-track-jacket/slate/back.webp"
+      }
+    ]
+  },
+  {
+    "id": "straight-leg-denim-jeans",
+    "name": "Straight-leg Denim Jeans",
+    "variants": [
+      {
+        "colorName": "Indigo",
+        "swatchHex": "#273D62",
+        "front": "straight-leg-denim-jeans/indigo/front.webp",
+        "back": "straight-leg-denim-jeans/indigo/back.webp"
+      },
+      {
+        "colorName": "Washed Black",
+        "swatchHex": "#292A2C",
+        "front": "straight-leg-denim-jeans/washed-black/front.webp",
+        "back": "straight-leg-denim-jeans/washed-black/back.webp"
+      },
+      {
+        "colorName": "Ecru",
+        "swatchHex": "#D7CEB8",
+        "front": "straight-leg-denim-jeans/ecru/front.webp",
+        "back": "straight-leg-denim-jeans/ecru/back.webp"
+      }
+    ]
+  },
+  {
+    "id": "ribbed-crewneck-sweater",
+    "name": "Ribbed Crew-neck Sweater",
+    "variants": [
+      {
+        "colorName": "Burgundy",
+        "swatchHex": "#6E1F36",
+        "front": "ribbed-crewneck-sweater/burgundy/front.webp",
+        "back": "ribbed-crewneck-sweater/burgundy/back.webp"
+      },
+      {
+        "colorName": "Forest",
+        "swatchHex": "#345441",
+        "front": "ribbed-crewneck-sweater/forest/front.webp",
+        "back": "ribbed-crewneck-sweater/forest/back.webp"
+      },
+      {
+        "colorName": "Oatmeal",
+        "swatchHex": "#CBBDA4",
+        "front": "ribbed-crewneck-sweater/oatmeal/front.webp",
+        "back": "ribbed-crewneck-sweater/oatmeal/back.webp"
+      }
+    ]
+  },
+  {
+    "id": "relaxed-shirt-dress",
+    "name": "Relaxed Shirt Dress",
+    "variants": [
+      {
+        "colorName": "Black",
+        "swatchHex": "#202123",
+        "front": "relaxed-shirt-dress/black/front.webp",
+        "back": "relaxed-shirt-dress/black/back.webp"
+      },
+      {
+        "colorName": "Sage",
+        "swatchHex": "#87927A",
+        "front": "relaxed-shirt-dress/sage/front.webp",
+        "back": "relaxed-shirt-dress/sage/back.webp"
+      },
+      {
+        "colorName": "Rust",
+        "swatchHex": "#A9513B",
+        "front": "relaxed-shirt-dress/rust/front.webp",
+        "back": "relaxed-shirt-dress/rust/back.webp"
+      }
+    ]
+  }
+]

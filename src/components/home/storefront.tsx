@@ -509,8 +509,6 @@ export function Storefront() {
         <ProfileScreen layout={layout} onChangeLayout={updateLayout} onBrowseHome={() => setActiveTab('Home')} onSignOut={logOut} onSubpageChange={setProfileSubpage} openAccountOnMount={openProfileAccount} onAccountOpenHandled={() => setOpenProfileAccount(false)} />
       ) : (
         // THis is for the AI tab
-       
-
           <AiTab chat="Helloe" />
 
       )}
