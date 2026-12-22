@@ -161,10 +161,11 @@ Deno.serve(async (request) => {
   const accessToken = request.headers.get('Authorization')?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!accessToken) return json({ error: 'Sign in before accessing orders.' }, 401);
 
-  const shopper = createClient(projectUrl, anonKey, {
+  const shopper = createClient( projectUrl, anonKey, {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { headers: { Authorization: `Bearer ${accessToken}` } },
   });
+  
   const { data: authData, error: authError } = await shopper.auth.getUser(accessToken);
   if (authError || !authData.user) return json({ error: 'Your session has expired. Sign in again.' }, 401);
 

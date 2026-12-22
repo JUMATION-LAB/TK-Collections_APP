@@ -48,7 +48,8 @@
         {
           "locationWhenInUsePermission": "Allow TK-Collections to use your location to set a delivery address."
         }
-      ]
+      ],
+      "expo-speech-recognition"
     ],
     "experiments": {
       "typedRoutes": true,

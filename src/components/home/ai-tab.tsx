@@ -1,7 +1,9 @@
-import { useState } from 'react';
-import { useRef } from 'react';
+import { type ComponentRef, useState, useRef, useEffect } from 'react';
 import { useAuth } from '@/providers/auth-provider';
-import * as ImagePicker from 'expo-image-picker'
+import * as ImagePicker from 'expo-image-picker';
+import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition'
+import { KeyboardVisible } from '../keyBoardVisible'
+import { OpenAI } from 'openai'
 
 import {
     View,
@@ -11,14 +13,13 @@ import {
     Image,
     TextInput,
     Pressable,
-    Alert
+    Alert,
+    KeyboardAvoidingView,
+    Platform
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@react-native-vector-icons/ionicons';
 
-function InputTextMessage() {
-
-}
 
 export function AiTab({ chat }: { chat: string }) {
     const session = useAuth();
@@ -30,8 +31,9 @@ export function AiTab({ chat }: { chat: string }) {
     const [inputText, setInputText] = useState('');
     const [inputHeight, setInputHeight] = useState(minInputHeight);
     const [inputCanScroll, setInputCanScroll] = useState(false);
-    const scrollRef = useRef<ScrollView>(null);
-    const actions = [];
+    const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+    const keyboardVisible = KeyboardVisible();
+  
 
 
     type ChatMessage = {
@@ -54,17 +56,18 @@ export function AiTab({ chat }: { chat: string }) {
             message: 'Hello, Iam Namaganda intergrating an AI Assistant into an application.',
         },
     ];
+
     const [messages, setMessages] = useState<ChatMessage[]>(INITIAL_MESSAGES);
     const messageCount = 1;
     const [selectedImageUri, setSelectedImageUri] = useState<string | null>(null);
 
     const handleImageUpload = async () => {
         try {
-            // const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-            // if (!permission.granted) {
-            //     Alert.alert('Permission required', 'Camera access is needed to choose photos.');
-            //     return;
-            // }
+            const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+            if (!permission.granted) {
+                Alert.alert('Permission required', 'Camera access is needed to choose photos.');
+                return;
+            }
             const result = await ImagePicker.launchImageLibraryAsync({
                 mediaTypes: ['images'],
                 allowsMultipleSelection: true,
@@ -88,35 +91,41 @@ export function AiTab({ chat }: { chat: string }) {
     }
 
     const handleSendMessage = (message: string) => {
-        // if(!selectedImageUri) { selectedImageUri ={} };
-        setMessages( oldMessages => [
+        setMessages(oldMessages => [
             ...oldMessages,
             {
-            id: `user-${String(Date.now())}`,
-            sender: 'user',
-            message: message,
-            ...(selectedImageUri ? {imageUri: selectedImageUri} : { } )
-        }
+                id: `user-${String(Date.now())}`,
+                sender: 'user',
+                message: message,
+                ...(selectedImageUri ? { imageUri: selectedImageUri } : {})
+            }
         ])
         setSelectedImageUri(null);
         setInputText('');
 
     }
 
-    const handleVoiceChat = () => {
-        Alert.alert("Choice", 'VoiceChat')
-    }
+    useEffect(() => { }, [])
 
-    const handleTextToSpeech = () => {
-        Alert.alert("Choice", 'Text to speech')
+    const handleVoiceChat = () => {
+        Alert.alert("Choice", 'VoiceChat');
+    }
+    
+    const handleSpeechToText = async () => {
+        Alert.alert("Chat", 'Voice Chatting');
+        // const permission = await ExpoSpeechRecognitionModule.requestMicrophonePermissionsAsync();
+        // if(!permission.granted){
+        //     Alert.alert("Permission request." ,"Microphone or speech recognition permission was denied");
+        // }
     }
 
 
     return (
         <SafeAreaView style={styles.safeArea}>
-            <ScrollView style={styles.scrollView} onContentSizeChange={
-
-            } contentContainerStyle={styles.contentContainer} showsVerticalScrollIndicator={false}>
+            <ScrollView style={styles.scrollView}
+                ref={scrollRef}
+                onContentSizeChange={() => { scrollRef.current?.scrollToEnd({ animated: true }) }}
+                contentContainerStyle={styles.contentContainer} showsVerticalScrollIndicator={false}>
                 {/* Chattting Cards */}
                 {messages.length != 0 ?
                     (
@@ -124,7 +133,7 @@ export function AiTab({ chat }: { chat: string }) {
                             {messages.map(msg => (
                                 <View key={msg.id}
                                     style={msg.sender == 'user' ? styles.userMsgCard : styles.assistantMsgCard}>
-                                    {msg.imageUri ? <Image style={styles.chatImage} source={{uri: msg.imageUri}} /> : null}
+                                    {msg.imageUri ? <Image style={styles.chatImage} source={{ uri: msg.imageUri }} /> : null}
                                     <Text style={msg.sender == 'user' ? { color: '#171717', fontFamily: 'Inter_600SemiBold' } : { color: '#fff', fontFamily: 'Inter_600SemiBold' }}>
                                         {msg.message}
                                     </Text>
@@ -147,65 +156,72 @@ export function AiTab({ chat }: { chat: string }) {
                 }
 
             </ScrollView>
-            <View style={styles.composerSection} >
-                <View style={{ width: '100%' }}>
-                    {selectedImageUri ? (
-                        <Image
-                            source={{ uri: selectedImageUri }}
-                            style={styles.imagePreview}
-                            resizeMode="cover"
-                        />
-                    ) : null}
-                    <TextInput style={[styles.input, { height: inputHeight }]}
-                        multiline
-                        value={inputText}
-                        onChangeText={setInputText}
-                        onContentSizeChange={(event) => {
-                            const contentHeight = Math.ceil(event.nativeEvent.contentSize.height);
-                            setInputHeight(Math.max(minInputHeight, Math.min(maxInputHeight, contentHeight)));
-                            setInputCanScroll(contentHeight > maxInputHeight);
-                        }}
-                        scrollEnabled={inputCanScroll}
-                        textAlignVertical="top"
-                        placeholder='Ask TK-Collections Assistant'
-                        placeholderTextColor='#2b2828' />
-                </View>
-
-                <View style={{ flexDirection: 'row', alignItems: 'flex', justifyContent: 'space-between' }}>
-                    <Pressable
-                        accessibilityLabel='Upload-Image'
-                        accessibilityRole='button'
-                        onPress={handleImageUpload}
-                    >
-                        <Ionicons style={styles.icon} name='camera-outline' size={30} />
-                    </Pressable>
-                    <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'flex-end' }}>
-
-                        <Pressable
-                            accessibilityLabel='Text-to-speech'
-                            accessibilityRole='button'
-                            onPress={handleTextToSpeech}
-
-                        >
-                            <Ionicons style={styles.icon} name='mic-outline' size={30} />
-                        </Pressable>
-
-                        <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={inputText.trim() ? 'Send message' : 'Start voice input'}
-                            onPress={inputText.trim() ? () => handleSendMessage(inputText.trim()) : handleVoiceChat}
-                        >
-                            <Ionicons style={styles.icon} name={inputText.trim() ? 'send-outline' : 'radio-outline'} size={30} />
-                        </Pressable>
+            <KeyboardAvoidingView
+                behavior={Platform.OS == 'ios' ? "padding" : undefined} >
+                <View style={ [styles.composerSection, {bottom: `${ keyboardVisible ? 50 : 90 }` }]} >
+                    <View style={{ width: '100%' }}>
+                        {selectedImageUri ? (
+                            <Image
+                                source={{ uri: selectedImageUri }}
+                                style={styles.imagePreview}
+                                resizeMode="cover"
+                            />
+                        ) : null}
+                        <TextInput style={[styles.input, { height: inputHeight }]}
+                            multiline
+                            value={inputText}
+                            onChangeText={setInputText}
+                            onContentSizeChange={(event) => {
+                                const contentHeight = Math.ceil(event.nativeEvent.contentSize.height);
+                                setInputHeight(Math.max(minInputHeight, Math.min(maxInputHeight, contentHeight)));
+                                setInputCanScroll(contentHeight > maxInputHeight);
+                            }}
+                            scrollEnabled={inputCanScroll}
+                            textAlignVertical="top"
+                            placeholder='Ask TK-Collections Assistant'
+                            placeholderTextColor='#2b2828' />
                     </View>
-                </View>
 
-            </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'flex', justifyContent: 'space-between' }}>
+                        <Pressable
+                            accessibilityLabel='Upload-Image'
+                            accessibilityRole='button'
+                            onPress={handleImageUpload}
+                        >
+                            <Ionicons style={styles.icon} name='camera-outline' size={30} />
+                        </Pressable>
+                        <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'flex-end' }}>
+
+                            <Pressable
+                                accessibilityLabel='Text-to-speech'
+                                accessibilityRole='button'
+                                onPress={handleSpeechToText}
+
+                            >
+                                <Ionicons style={styles.icon} name='mic-outline' size={30} />
+                            </Pressable>
+
+                            <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel={inputText.trim() ? 'Send message' : 'Start voice input'}
+                                onPress={inputText.trim() ? () => handleSendMessage(inputText.trim()) : handleVoiceChat}
+                            >
+                                <Ionicons style={styles.icon} name={inputText.trim() ? 'send-outline' : 'radio-outline'} size={30} />
+                            </Pressable>
+                        </View>
+                    </View>
+
+                </View>
+            </KeyboardAvoidingView>
+
 
         </SafeAreaView>
     )
 
 }
+
+
+
 
 const styles = StyleSheet.create({
     userMsgCard: {
@@ -226,8 +242,10 @@ const styles = StyleSheet.create({
         maxWidth: 320,
         backgroundColor: '#131212',
         alignSelf: 'flex-start',
-        padding: 10, paddingLeft: 24,
-        marginRight: 35, borderTopRightRadius: 24,
+        padding: 10,
+        paddingLeft: 24,
+        marginRight: 35,
+        borderTopRightRadius: 24,
         marginTop: 8,
         borderBottomLeftRadius: 24,
         borderBottomRightRadius: 30
@@ -249,7 +267,7 @@ const styles = StyleSheet.create({
     scrollView: { flex: 1, width: '100%', position: 'relative' },
     contentContainer: { flexGrow: 1, alignItems: 'center', width: '100%', paddingHorizontal: 16, paddingBottom: 100 },
     welcomeSection: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', width: '100%', minHeight: 200 },
-    composerSection: { position: 'sticky', margin: 'auto', bottom: 90, zIndex: 1000, backgroundColor: 'j', width: '98%', padding: 0, paddingTop: 0, borderRadius: 24, borderColor: '#dadada', borderWidth: 1, overflow: 'hidden' },
+    composerSection: { position: 'sticky', margin: 'auto', zIndex: 1000, backgroundColor: 'j', width: '98%', padding: 0, paddingTop: 0, borderRadius: 24, borderColor: '#dadada', borderWidth: 1, overflow: 'hidden' },
     navTitle: { color: 'red', fontFamily: 'sans-serif', fontSize: 22 }, placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingBottom: 70 },
     placeholderIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: 'rgba(189,255,95,0.45)', alignItems: 'center', justifyContent: 'center', marginBottom: 18 },
     placeholderTitle: { color: '#171717', fontFamily: 'Inter_700Bold', fontSize: 24, lineHeight: 30 },
