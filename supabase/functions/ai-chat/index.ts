@@ -1,15 +1,42 @@
 import { OpenAI } from 'npm:openai'
+import { createClient } from 'npm:@supabase/supabase-js'
 
 type Message = {
   message: string
 }
 
 // export function OpenAIChat( message :Message){
-
-console.log("Before OpenAI response.")
 const client = new OpenAI({
   apiKey: Deno.env.get("OPENAI_API_KEY")
 })
+
+const supabase = createClient( 
+  Deno.env.get('SUPABASE_URL'), 
+  Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'
+
+));
+
+const tools = [
+  {
+    type:"function" as const, // TypeScript infers: { type: "function" }
+    function: {
+      name:"search_products",
+      descriptiom: "Search products by keyword category, collection, name, max_price",
+      parameters:{
+        type:"object",
+        query:{ type: "string", description:"Search by name  or keyword say: 'hoodie', 'tee', 'jeans', 'dress' " },
+        collection:{ 
+          type: "number",
+          enum:['Men', 'Women', 'Unisex'],
+          description:"Search by target collection."
+         },
+        category:{ type: "string", description:"Filter by category such as 'Trending', 'Popular', 'Top Selling', or 'New'" },
+      }
+    }
+}
+
+]
+
 
 Deno.serve(async (req) => {
   // Handle CORS preflight requests (needed if calling from a browser frontend)
@@ -24,25 +51,23 @@ Deno.serve(async (req) => {
     });
   }
 
-  const [ pastMessages, setPastMessages ]= useState([]);
   try {
     const { prompt, messages } = await req.json();
-    messages.forEach(msg => {
-      message = {
-        role:`${ msg.sender == 'user' ? 'user': 'assistant' }`,
+
+    const pastMessages = (messages ?? []).map((msg:{ sender:string, message:string }) =>({
+        role:`${ (msg.sender == 'user') ? 'user': 'assistant' }`,
         content:`${ msg.sender == 'user' ? msg.message : msg.message }`
-      }
-      setPastMessages([ ...message ])
-    });
+    })
+  )
 
     const response = await client.chat.completions.create({
       model: 'gpt-4o-mini',
       messages: [
-        ...pastMessages,
         { role: 'system', content: 'Youre an assistant at TK-Collections, a place for sellig clothes and more other fashion outfits.' },
-        
+        ...pastMessages,
         { role: 'user', content: prompt }
-      ]
+      ],
+      tools:tools
     })
 
     return new Response(

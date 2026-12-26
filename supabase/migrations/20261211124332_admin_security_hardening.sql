@@ -12,7 +12,7 @@ as $$
       and role = any(p_roles)
   );
 $$;
-
+ 
 revoke all on function private.has_admin_role(text[]) from public;
 grant execute on function private.has_admin_role(text[]) to authenticated;
 

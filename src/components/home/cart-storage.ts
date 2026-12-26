@@ -50,7 +50,7 @@ async function replaceRemoteCart(ownerId: string, cart: PurchaseLine[], previous
   }
   await AsyncStorage.setItem(migratedKey(ownerId), 'true');
 }
-
+ 
 export async function loadRemoteShopperCart(ownerId: string, catalog: Product[] = bundledCatalog): Promise<PurchaseLine[]> {
   const { data, error } = await supabase.from('shopper_cart_items').select('product_id,color,size,quantity').eq('owner_id', ownerId);
   if (error) throw error;

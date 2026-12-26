@@ -19,7 +19,7 @@ revoke all on public.commerce_products from anon, authenticated;
 grant all on public.commerce_products to service_role;
 
 insert into public.commerce_products (id, name, descriptor, category, collection, price_ugx, sale_price_ugx, rating, reviews, variants)
-values
+values 
   ('hoodie-red', 'Classic Hoodie', 'Soft fleece · Unisex', 'Trending', 'Unisex', 120000, 89000, 4.9, 249, '[{"color":"Red","swatch":"#C92B32","stock":{"S":4,"M":8,"L":3,"XL":0}},{"color":"Charcoal","swatch":"#353638","stock":{"S":2,"M":5,"L":2,"XL":1}},{"color":"Cream","swatch":"#E8DFD0","stock":{"S":0,"M":3,"L":4,"XL":2}}]'::jsonb),
   ('bomber-black', 'City Bomber Jacket', 'Lightweight · Relaxed fit', 'Popular', 'Men', 100000, 89000, 4.8, 184, '[{"color":"Black","swatch":"#252525","stock":{"S":3,"M":5,"L":4,"XL":2}},{"color":"Olive","swatch":"#66704A","stock":{"S":2,"M":4,"L":3,"XL":1}},{"color":"Sand","swatch":"#C8B89D","stock":{"S":2,"M":3,"L":1,"XL":0}}]'::jsonb),
   ('tee-white', 'Everyday Boxy Tee', 'Cotton jersey · Boxy fit', 'Top Selling', 'Unisex', 29000, null, 4.8, 312, '[{"color":"White","swatch":"#F4F2ED","stock":{"S":8,"M":12,"L":7,"XL":3}},{"color":"Black","swatch":"#242424","stock":{"S":5,"M":6,"L":3,"XL":1}},{"color":"Cobalt","swatch":"#2458B8","stock":{"S":3,"M":5,"L":2,"XL":0}}]'::jsonb),
