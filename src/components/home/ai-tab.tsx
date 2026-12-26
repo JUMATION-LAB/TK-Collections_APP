@@ -3,7 +3,6 @@ import { useAuth } from '@/providers/auth-provider';
 import * as ImagePicker from 'expo-image-picker';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition'
 import { KeyboardVisible } from '../keyBoardVisible'
-import { OpenAI } from 'openai'
 
 import {
     View,
@@ -19,6 +18,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@react-native-vector-icons/ionicons';
+import { supabase } from '@/lib/supabase';
 
 
 export function AiTab({ chat }: { chat: string }) {
@@ -33,7 +33,7 @@ export function AiTab({ chat }: { chat: string }) {
     const [inputCanScroll, setInputCanScroll] = useState(false);
     const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
     const keyboardVisible = KeyboardVisible();
-  
+
 
 
     type ChatMessage = {
@@ -57,7 +57,7 @@ export function AiTab({ chat }: { chat: string }) {
         },
     ];
 
-    const [messages, setMessages] = useState<ChatMessage[]>(INITIAL_MESSAGES);
+    const [messages, setMessages] = useState<ChatMessage[]>([]);
     const messageCount = 1;
     const [selectedImageUri, setSelectedImageUri] = useState<string | null>(null);
 
@@ -90,27 +90,49 @@ export function AiTab({ chat }: { chat: string }) {
         }
     }
 
-    const handleSendMessage = (message: string) => {
+    const handleSendMessage = async (message: string) => {
         setMessages(oldMessages => [
             ...oldMessages,
             {
                 id: `user-${String(Date.now())}`,
                 sender: 'user',
-                message: message,
+                message:  message ,
                 ...(selectedImageUri ? { imageUri: selectedImageUri } : {})
             }
         ])
+
         setSelectedImageUri(null);
         setInputText('');
+        const { data, error } = await supabase.functions.invoke('ai-chat', {
+            body: {
+                "mesages": {...messages},
+                "prompt": message
+            }
+        })
+
+        console.log("")
+        console.log("Pushing")
+        console.log("Data", data)
+        // console.log(error.context)
+        setMessages(oldMessages => [
+            ...oldMessages,
+            {
+                id: `assistant-${String(Date.now())}`,
+                sender: 'assistant',
+                message: `${ data ? data.reply : `We're currently unavailable but trying be back soon!`}`,
+                ...(selectedImageUri ? { imageUri: selectedImageUri } : {})
+            }
+        ])
+
+
 
     }
 
-    useEffect(() => { }, [])
 
     const handleVoiceChat = () => {
         Alert.alert("Choice", 'VoiceChat');
     }
-    
+
     const handleSpeechToText = async () => {
         Alert.alert("Chat", 'Voice Chatting');
         // const permission = await ExpoSpeechRecognitionModule.requestMicrophonePermissionsAsync();
@@ -158,7 +180,7 @@ export function AiTab({ chat }: { chat: string }) {
             </ScrollView>
             <KeyboardAvoidingView
                 behavior={Platform.OS == 'ios' ? "padding" : undefined} >
-                <View style={ [styles.composerSection, {bottom: `${ keyboardVisible ? 50 : 90 }` }]} >
+                <View style={[styles.composerSection, { bottom: `${keyboardVisible ? 50 : 90}` }]} >
                     <View style={{ width: '100%' }}>
                         {selectedImageUri ? (
                             <Image
@@ -219,9 +241,6 @@ export function AiTab({ chat }: { chat: string }) {
     )
 
 }
-
-
-
 
 const styles = StyleSheet.create({
     userMsgCard: {

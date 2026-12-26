@@ -11,6 +11,7 @@
     "@react-native-vector-icons/ionicons": "^14.0.0",
     "@supabase/supabase-js": "^2.120.0",
     "ansi-escapes": "^7.3.0",
+    "dotenv": "^18.0.10",
     "expo": "~58.1.2",
     "expo-constants": "~58.0.16",
     "expo-dev-client": "~58.0.23",
