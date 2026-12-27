@@ -68,20 +68,27 @@ Deno.serve(async (req) => {
 
   try {
     const { prompt, messages } = await req.json();
+    console.log("messages from json", messages )
+    let pastMessages = []
 
-    const pastMessages = (messages ?? []).map((msg:{ sender:string, message:string }) =>({
+    pastMessages.push({ role: 'system', content:  'Youre an assistant at TK-Collections, a place for sellig clothes and more other fashion outfits.You can extract keywords for the function calls. Only call tools where necessary and never estimate values you dont know, you can ask for clarity. '
+        })
+
+    pastMessages = (messages ?? []).map((msg:{ sender:string, message:string }) =>({
         role:`${ (msg.sender == 'user') ? 'user': 'assistant' }`,
         content:`${ msg.sender == 'user' ? msg.message : msg.message }`
     })
   )
+
+    pastMessages.push({ role: 'user', content: prompt })
+
     const response = await client.chat.completions.create({
       model: 'gpt-4o-mini',
-      messages: [
-        { role: 'system', content:  'Youre an assistant at TK-Collections, a place for sellig clothes and more other fashion outfits.You can extract keywords for the function calls. Only call tools where necessary and never estimate values you dont know, you can ask for clarity. '
+      messages: [{ role: 'system', content:  'Youre an assistant at TK-Collections, a place for sellig clothes and more other fashion outfits.You can extract keywords for the function calls. Only call tools where necessary and never estimate values you dont know, you can ask for clarity. '
         },
-        ...pastMessages,
-        { role: 'user', content: prompt }
-      ],
+        ...pastMessages
+        ]
+      ,
       tools:tools
     })
     // pastMessages.push({
@@ -112,7 +119,7 @@ Deno.serve(async (req) => {
 
         let products = [];
 
-        if( functionData.name === "search_product" ) {
+        if( functionData.name === "search_products" ) {
             products = await searchProducts(args);
             console.log("Products :", products);
         }
@@ -125,6 +132,8 @@ Deno.serve(async (req) => {
            console.log("pastMessages", pastMessages)
       }
 
+      pastMessages.push({ role: 'user', content: prompt })
+      
       const finalResponse = await client.chat.completions.create({
         model:'gpt-4o-mini',
         messages: pastMessages,
@@ -187,7 +196,6 @@ Deno.serve(async (req) => {
     --data '{"name":"Functions"}'
 
 */
-
 
 // With the tool calls
 Am in tool logs {

@@ -106,7 +106,7 @@ export function AiTab({ chat }: { chat: string }) {
         const { data, error } = await supabase.functions.invoke('ai-chat', {
             body: {
                 "prompt": message,
-                "mesages": {...messages}
+                "mesages": {...messages},
             }
         })
 
