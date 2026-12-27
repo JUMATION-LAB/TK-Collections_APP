@@ -100,13 +100,13 @@ export function AiTab({ chat }: { chat: string }) {
                 ...(selectedImageUri ? { imageUri: selectedImageUri } : {})
             }
         ])
-
+ 
         setSelectedImageUri(null);
         setInputText('');
         const { data, error } = await supabase.functions.invoke('ai-chat', {
             body: {
-                "mesages": {...messages},
-                "prompt": message
+                "prompt": message,
+                "mesages": {...messages}
             }
         })
 
