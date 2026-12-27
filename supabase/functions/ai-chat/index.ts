@@ -94,11 +94,14 @@ Deno.serve(async (req) => {
 
     if(response.choices[0].finish_reason === "tool_calls"){
       
-      const toolCalls = response.choices[0].tool_calls;
+      console.log("Inside if")
+      const toolCalls = response.choices[0].message.tool_calls;
+      console.log("Tool Calls", toolCalls)
 
       //We loop through the all the tool_calls to prevent the 400 error
       for( const toolCall of toolCalls ?? [] ){
-        const functionData = toolCall[0].function;
+        console.log("Inside loop")
+        const functionData = toolCall.function;
         const args = functionData.arguments;
         console.log("Arguments", functionData.arguments)
         
@@ -119,8 +122,7 @@ Deno.serve(async (req) => {
               tool_call_id:response.choices[0].message.tool_calls[0].id,
               content:JSON.stringify(products)
            })
-
-
+           console.log("pastMessages", pastMessages)
       }
 
       const finalResponse = await client.chat.completions.create({
@@ -130,7 +132,7 @@ Deno.serve(async (req) => {
         tool_choice:'auto'
     })
 
-      console.log(finalResponse.choices[0].message.content)
+      console.log("Final response",finalResponse.choices[0].message.content)
     return new Response(
       JSON.stringify({ 
         reply: finalResponse.choices[0].message.content 
