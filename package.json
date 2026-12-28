@@ -9,6 +9,7 @@
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-vector-icons/foundation": "^14.0.0",
     "@react-native-vector-icons/ionicons": "^14.0.0",
+    "@ronradtke/react-native-markdown-display": "^9.0.3",
     "@supabase/supabase-js": "^2.120.0",
     "ansi-escapes": "^7.3.0",
     "dotenv": "^18.0.10",

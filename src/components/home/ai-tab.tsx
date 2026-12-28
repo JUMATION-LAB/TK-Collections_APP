@@ -3,6 +3,9 @@ import { useAuth } from '@/providers/auth-provider';
 import * as ImagePicker from 'expo-image-picker';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition'
 import { KeyboardVisible } from '../keyBoardVisible'
+import ChatMarkdown from '@ronradtke/react-native-markdown-display'
+import Markdown from '@ronradtke/react-native-markdown-display'
+
 
 import {
     View,
@@ -21,7 +24,7 @@ import Ionicons from '@react-native-vector-icons/ionicons';
 import { supabase } from '@/lib/supabase';
 
 
-export function AiTab({ chat }: { chat: string }) {
+export  function AiTab({ chat }: { chat: string }) {
     const session = useAuth();
     const userEmail = session.session?.user.email
     const userName = userEmail?.split('@')[0];
@@ -42,6 +45,29 @@ export function AiTab({ chat }: { chat: string }) {
         message: string,
         imageUri?: string;
     }
+    interface SupabaseMessage{
+        id: string,
+        role: 'user' | 'assistant',
+        content: string
+    }
+    const conversation_id = '';
+    const getMessages = async ()=>{
+        const  { data , error } = await supabase
+                                    .from('ai_messages').select('id, role, content, conversation_id').order('created_at', {ascending:true});
+        if(data) {
+            return (data ?? []).map(d => ({
+                id: d.id,
+                sender: d.role as 'user' | 'assistant',
+                message: d.content,
+            }));
+        }
+
+        if(error){
+            console.log("An error occured", error);
+            return []
+        };
+    }
+
     const INITIAL_MESSAGES: ChatMessage[] = [
         { id: '1', sender: 'user', message: 'Hiii', imageUri: '' },
         { id: '2', sender: 'assistant', message: 'Hello', },
@@ -56,6 +82,16 @@ export function AiTab({ chat }: { chat: string }) {
             message: 'Hello, Iam Namaganda intergrating an AI Assistant into an application.',
         },
     ];
+
+    useEffect( ()=>{
+        const load = async ()=>{
+            const messages = await getMessages();
+            if(messages ) setMessages((messages));
+        }
+
+        load();
+
+    }, [])
 
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const messageCount = 1;
@@ -96,7 +132,7 @@ export function AiTab({ chat }: { chat: string }) {
             {
                 id: `user-${String(Date.now())}`,
                 sender: 'user',
-                message:  message ,
+                message:  message,
                 ...(selectedImageUri ? { imageUri: selectedImageUri } : {})
             }
         ])
@@ -151,13 +187,15 @@ export function AiTab({ chat }: { chat: string }) {
                 {/* Chattting Cards */}
                 {messages.length != 0 ?
                     (
-                        <View>
+                        <View style={ { width:'100%'}}>
                             {messages.map(msg => (
                                 <View key={msg.id}
                                     style={msg.sender == 'user' ? styles.userMsgCard : styles.assistantMsgCard}>
                                     {msg.imageUri ? <Image style={styles.chatImage} source={{ uri: msg.imageUri }} /> : null}
                                     <Text style={msg.sender == 'user' ? { color: '#171717', fontFamily: 'Inter_600SemiBold' } : { color: '#fff', fontFamily: 'Inter_600SemiBold' }}>
+                                        {/* <ChatMarkdown  > */}
                                         {msg.message}
+                                        {/* </ChatMarkdown> */}
                                     </Text>
                                 </View>
                             ))
@@ -299,9 +337,8 @@ const styles = StyleSheet.create({
         padding: 4,
 
     }
+    
 })
-
-
 
 
 
