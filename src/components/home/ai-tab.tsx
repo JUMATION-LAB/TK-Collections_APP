@@ -36,6 +36,7 @@ export  function AiTab({ chat }: { chat: string }) {
     const [inputCanScroll, setInputCanScroll] = useState(false);
     const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
     const keyboardVisible = KeyboardVisible();
+    const [messages, setMessages] = useState<ChatMessage[]>([]);
 
 
 
@@ -50,10 +51,32 @@ export  function AiTab({ chat }: { chat: string }) {
         role: 'user' | 'assistant',
         content: string
     }
-    const conversation_id = '';
+    interface User {
+        id?:'string',
+        username?:'string'
+    }
+
+    let conversation_id = '';
+    const getUserId = async ()=>{
+        const { data , error } =  await supabase.auth.getUser();
+        if(data){
+            // console.log("User data", data.user?.id);
+            return (data.user?.id);
+        }
+        if(error){
+            console.log("Error occured in extracting user data", error);
+            return []
+        }
+    }
+
     const getMessages = async ()=>{
+        const userId = await getUserId();
+        console.log("UserIDD ",userId)
         const  { data , error } = await supabase
-                                    .from('ai_messages').select('id, role, content, conversation_id').order('created_at', {ascending:true});
+                                    .from('ai_messages').select('id, role, content, conversation_id').eq('user_id', userId).order('created_at', {ascending:true});
+        // console.log("Data", data)
+        conversation_id = data?.[0].conversation_id
+        
         if(data) {
             return (data ?? []).map(d => ({
                 id: d.id,
@@ -67,22 +90,7 @@ export  function AiTab({ chat }: { chat: string }) {
             return []
         };
     }
-
-    const INITIAL_MESSAGES: ChatMessage[] = [
-        { id: '1', sender: 'user', message: 'Hiii', imageUri: '' },
-        { id: '2', sender: 'assistant', message: 'Hello', },
-        {
-            id: '3',
-            sender: 'user',
-            message: 'Hello, Iam Namaganda intergrating an AI Assistant into an application.',
-        },
-        {
-            id: '4',
-            sender: 'assistant',
-            message: 'Hello, Iam Namaganda intergrating an AI Assistant into an application.',
-        },
-    ];
-
+ 
     useEffect( ()=>{
         const load = async ()=>{
             const messages = await getMessages();
@@ -90,10 +98,10 @@ export  function AiTab({ chat }: { chat: string }) {
         }
 
         load();
+        console.log("Alll messages:", messages)
 
     }, [])
 
-    const [messages, setMessages] = useState<ChatMessage[]>([]);
     const messageCount = 1;
     const [selectedImageUri, setSelectedImageUri] = useState<string | null>(null);
 
@@ -127,6 +135,7 @@ export  function AiTab({ chat }: { chat: string }) {
     }
 
     const handleSendMessage = async (message: string) => {
+        
         setMessages(oldMessages => [
             ...oldMessages,
             {
@@ -136,6 +145,8 @@ export  function AiTab({ chat }: { chat: string }) {
                 ...(selectedImageUri ? { imageUri: selectedImageUri } : {})
             }
         ])
+
+
  
         setSelectedImageUri(null);
         setInputText('');
@@ -146,10 +157,11 @@ export  function AiTab({ chat }: { chat: string }) {
             }
         })
 
-        console.log("")
-        console.log("Pushing")
-        console.log("Data", data)
-        // console.log(error.context)
+        
+
+        // console.log("")
+        console.log("All messages :", )
+        // console.log("Data", data)
         setMessages(oldMessages => [
             ...oldMessages,
             {
@@ -339,6 +351,7 @@ const styles = StyleSheet.create({
     }
     
 })
+
 
 
 
