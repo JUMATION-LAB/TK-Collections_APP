@@ -1,4 +1,4 @@
-import { type ComponentRef, useState, useRef, useEffect } from 'react';
+import { type ComponentRef, useState, useRef, useEffect, useId } from 'react';
 import { useAuth } from '@/providers/auth-provider';
 import * as ImagePicker from 'expo-image-picker';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition'
@@ -24,7 +24,7 @@ import Ionicons from '@react-native-vector-icons/ionicons';
 import { supabase } from '@/lib/supabase';
 
 
-export  function AiTab({ chat }: { chat: string }) {
+export function AiTab({ chat }: { chat: string }) {
     const session = useAuth();
     const userEmail = session.session?.user.email
     const userName = userEmail?.split('@')[0];
@@ -37,7 +37,9 @@ export  function AiTab({ chat }: { chat: string }) {
     const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
     const keyboardVisible = KeyboardVisible();
     const [messages, setMessages] = useState<ChatMessage[]>([]);
-
+    const [aiMessages, setAiMessages] = useState<AIMessage[]>([]);
+    const [conversation_id, setConversation_id] = useState('');
+    const userIdRef = useRef('');
 
 
     type ChatMessage = {
@@ -46,38 +48,57 @@ export  function AiTab({ chat }: { chat: string }) {
         message: string,
         imageUri?: string;
     }
-    interface SupabaseMessage{
-        id: string,
-        role: 'user' | 'assistant',
+    interface SupabaseMessage {
+        conversation_id: string,
+        user_id: string,
+        role: 'user' | 'assistant' | 'tool',
         content: string
     }
-    interface User {
-        id?:'string',
-        username?:'string'
+
+    interface AIMessage {
+        role: 'user' | 'assistant' | 'tool',
+        content: string
     }
 
-    let conversation_id = '';
-    const getUserId = async ()=>{
-        const { data , error } =  await supabase.auth.getUser();
-        if(data){
-            // console.log("User data", data.user?.id);
+    interface User {
+        id?: 'string',
+        username?: 'string'
+    }
+
+
+
+    const getUserId = async () => {
+        const { data, error } = await supabase.auth.getUser();
+        if (data) {
+            console.log("User data", data.user?.id);
             return (data.user?.id);
         }
-        if(error){
+        if (error) {
             console.log("Error occured in extracting user data", error);
             return []
         }
     }
 
-    const getMessages = async ()=>{
-        const userId = await getUserId();
-        console.log("UserIDD ",userId)
-        const  { data , error } = await supabase
-                                    .from('ai_messages').select('id, role, content, conversation_id').eq('user_id', userId).order('created_at', {ascending:true});
-        // console.log("Data", data)
-        conversation_id = data?.[0].conversation_id
-        
-        if(data) {
+    const getMessages = async () => {
+        const getId = await getUserId();
+        userIdRef.current = (typeof getId == 'string' ? getId : '');
+        const userId = userIdRef.current;
+        console.log("UserIDD ", getId)
+
+        const { data, error } = await supabase
+            .from('ai_messages').select('id, role, content, conversation_id').eq('user_id', userId).order('created_at', { ascending: true });
+
+        if (data) {
+            console.log("All messages in Get:", data);
+            setConversation_id((data?.[0].conversation_id));
+
+            setAiMessages((data ?? []).map((msg) => ({
+                role: `${(msg.role as 'user' | 'assistant' | 'tool')}`,
+                content: `${msg.content}`
+            })
+            ))
+            console.log("All lA messages in Handle: 1", aiMessages)
+
             return (data ?? []).map(d => ({
                 id: d.id,
                 sender: d.role as 'user' | 'assistant',
@@ -85,20 +106,19 @@ export  function AiTab({ chat }: { chat: string }) {
             }));
         }
 
-        if(error){
+        if (error) {
             console.log("An error occured", error);
             return []
         };
     }
- 
-    useEffect( ()=>{
-        const load = async ()=>{
+
+    useEffect(() => {
+        const load = async () => {
             const messages = await getMessages();
-            if(messages ) setMessages((messages));
+            if (messages) setMessages((messages));
         }
 
         load();
-        console.log("Alll messages:", messages)
 
     }, [])
 
@@ -135,44 +155,61 @@ export  function AiTab({ chat }: { chat: string }) {
     }
 
     const handleSendMessage = async (message: string) => {
-        
+        console.log("In handle")
+
+
         setMessages(oldMessages => [
             ...oldMessages,
             {
                 id: `user-${String(Date.now())}`,
                 sender: 'user',
-                message:  message,
+                message: message,
                 ...(selectedImageUri ? { imageUri: selectedImageUri } : {})
             }
         ])
 
-
- 
         setSelectedImageUri(null);
         setInputText('');
+
+        const supabaseMessage: SupabaseMessage[] = ((messages ?? [])).map((msg: ChatMessage) => ({
+            conversation_id: conversation_id,
+            user_id: userIdRef.current,
+            role: msg.sender as 'user' | 'assistant' | 'tool',
+            content: msg.message
+        })
+        )
+        /** 
+         * Setting User message and DB messages. 
+         */
+        setAiMessages([
+            ...aiMessages,
+            {
+                role: 'user',
+                content: message
+            }
+        ])
+
+
         const { data, error } = await supabase.functions.invoke('ai-chat', {
             body: {
                 "prompt": message,
-                "mesages": {...messages},
+                "messages": JSON.stringify(aiMessages),
             }
         })
 
-        
 
-        // console.log("")
-        console.log("All messages :", )
-        // console.log("Data", data)
         setMessages(oldMessages => [
             ...oldMessages,
             {
                 id: `assistant-${String(Date.now())}`,
                 sender: 'assistant',
-                message: `${ data ? data.reply : `We're currently unavailable but trying be back soon!`}`,
+                message: `${data ? data.reply : `We're currently unavailable but trying be back soon!`}`,
                 ...(selectedImageUri ? { imageUri: selectedImageUri } : {})
             }
         ])
 
-
+        console.log("Alll messages in Handle:", messages)
+        console.log("All lA messages in Handle: 2", aiMessages)
 
     }
 
@@ -199,7 +236,7 @@ export  function AiTab({ chat }: { chat: string }) {
                 {/* Chattting Cards */}
                 {messages.length != 0 ?
                     (
-                        <View style={ { width:'100%'}}>
+                        <View style={{ width: '100%' }}>
                             {messages.map(msg => (
                                 <View key={msg.id}
                                     style={msg.sender == 'user' ? styles.userMsgCard : styles.assistantMsgCard}>
@@ -349,9 +386,23 @@ const styles = StyleSheet.create({
         padding: 4,
 
     }
-    
+
 })
 
 
 
 
+const Data = [
+    {
+        "content": "1st  message in supabase",
+        "conversation_id": "87fe366f-8894-46a0-88fd-e4118c696ed1",
+        "id": "ab695de4-cf62-4b8e-bae4-d184a38a6826",
+        "role": "user"
+    },
+    {
+        "content": "Message 2 Assistant",
+        "conversation_id": "87fe366f-8894-46a0-88fd-e4118c696ed1",
+        "id": "b35e266f-4ab3-4510-9555-e1b1ebd0ec7d",
+        "role": "assistant"
+    }
+]
