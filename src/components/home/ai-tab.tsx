@@ -109,7 +109,8 @@ export function AiTab({ chat }: { chat: string }) {
             })
             ))
 
-            // console.log("All lA messages in Handle: 1", aiMessages)
+            console.log("All lA messages in Handle: 1", aiMessages)
+            console.log("All lA messages in Handle: 1", messages)
 
             return (data ?? []).map(d => ({
                 id: d.id,
@@ -128,61 +129,65 @@ export function AiTab({ chat }: { chat: string }) {
     /**
      * Supabase channels
      */
-    useEffect(() => {
-        let channel: ReturnType<typeof supabase.channel>;
+  useEffect(() => {
+    let isMounted = true;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
 
-        const subscribeToMessages = async () => {
+    const initChat = async () => {
+        const id = await getUserId();
+        if (!isMounted || typeof id !== 'string' || !id) return;
+        userIdRef.current = id;
 
-            if (!(userIdRef.current)) return;
+        const loaded = await getMessages();
+        if (!isMounted) return;
+        if (loaded) setMessages(loaded);
 
-            channel = await supabase.channel('message_subscription').on('postgres_changes',
+        // Unique channel name prevents reusing an already-subscribed channel instance
+        channel = supabase
+            .channel(`ai-messages-${id}-${Date.now()}`)
+            .on(
+                'postgres_changes',
                 {
-                    event: '*',
+                    event: 'INSERT',
                     schema: 'public',
                     table: 'ai_messages',
-                    filter: `user_id=eq.${userIdRef.current}`
+                    filter: `user_id=eq.${id}`,
                 },
                 (payload) => {
-
                     const newMessage = payload.new as RealtimeMessage;
                     const role = newMessage.role;
-
                     if (role !== 'user' && role !== 'assistant') return;
-                    setMessages((previousMessages) => {
-                        if (previousMessages.some(msg => msg.id === newMessage?.id)) {
-                            return previousMessages;
-                        }
 
+                    setMessages((prev) => {
+                        if (prev.some((msg) => msg.id === newMessage.id)) return prev;
                         return [
-                            ...previousMessages,
+                            ...prev,
                             {
                                 id: newMessage.id,
-                                sender: newMessage.role,
-                                message: newMessage.content
-                            }
+                                sender: role,
+                                message: newMessage.content,
+                            },
                         ];
                     });
                 }
-            ).subscribe((status, err) => {
+            )
+            .subscribe((status, err) => {
                 if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-                    // Log the full error: its `cause` often holds the underlying reason.
-                    console.error("Channel error", status, err)
+                    console.error('Channel error', status, err);
                 }
-                console.log("Realtime message: payload.new");
-            }
-            );
+            });
+    };
+
+    initChat();
+
+    return () => {
+        isMounted = false;
+        if (channel) {
+            supabase.removeChannel(channel);
         }
+    };
+}, []);
 
-        subscribeToMessages();
-
-        return () => {
-            if (channel) {
-                supabase.removeChannel(channel);
-
-            }
-        }
-
-    })
 
 
     useEffect(() => {
@@ -227,102 +232,100 @@ export function AiTab({ chat }: { chat: string }) {
         }
     }
 
+   
     const handleSendMessage = async (message: string) => {
-        console.log("In handle")
         currentTypedMessageRef.current = message;
-        console.log("In handle111", typeof currentTypedMessageRef.current)
-        console.log("In handle111", typeof message)
-
+        const tempUserId = `user-${String(Date.now())}`;
+        const tempAiId = `assistant-${String(Date.now())}`;
 
         setMessages(oldMessages => [
             ...oldMessages,
             {
-                id: `user-${String(Date.now())}`,
+                id: tempUserId,
                 sender: 'user',
                 message: currentTypedMessageRef.current,
                 ...(selectedImageUri ? { imageUri: selectedImageUri } : {})
             }
-        ])
-        console.log("In handle", currentTypedMessageRef.current)
+        ]);
 
         setSelectedImageUri(null);
         setInputText('');
 
-        /** 
-         * Setting User message and DB messages. 
-         */
-        setAiMessages([
-            ...aiMessages,
+        setAiMessages(prev => [
+            ...prev,
             {
                 role: 'user',
                 content: currentTypedMessageRef.current
             }
-        ])
+        ]);
 
-        /**
-         * Getting the API Reply and then storing it to the database.
-         * 
-         **/
-        const { data: data, error: AIResponseError } = await supabase.functions.invoke('ai-chat', {
+        const { data, error: AIResponseError } = await supabase.functions.invoke('ai-chat', {
             body: {
-                "prompt": currentTypedMessageRef.current,
-                // "prompt": message,
-                "messages": aiMessages,
+                prompt: currentTypedMessageRef.current,
+                messages: aiMessages,
             }
-        })
+        });
 
         if (AIResponseError) console.log("AI response error", AIResponseError.message);
 
         setMessages(oldMessages => [
             ...oldMessages,
             {
-                id: `assistant-${String(Date.now())}`,
+                id: tempAiId,
                 sender: 'assistant',
                 message: `${data ? data.reply : `We're currently unavailable but trying be back soon!`}`,
-                ...(selectedImageUri ? { imageUri: selectedImageUri } : {})
             }
-        ])
+        ]);
 
-
-        /**
-         * Creating the new conversation if it doesnt exist.
-         */
         if (!setConversation_idRef.current) {
-            const { data: conv, error: err } = await supabase.from('ai_conversations').insert({
-                title: (currentTypedMessageRef.current).trim().slice(0, 30),
-                user_id: userIdRef.current
-            }).select('id, title').single();
-            if (conv) {
-                console.log("Conversation", conv);
-                setConversation_idRef.current = conv?.id;
-                console.log("Conversation conv.");
+            const { data: conv, error: err } = await supabase
+                .from('ai_conversations')
+                .insert({
+                    title: currentTypedMessageRef.current.trim().slice(0, 30),
+                    user_id: userIdRef.current
+                })
+                .select('id, title')
+                .single();
 
+            if (conv) {
+                setConversation_idRef.current = conv.id;
+            } else {
+                console.log("Conversation missing error", err);
             }
-            console.log("Conversation missing error", err);
         }
 
         if (data) {
-            const { error: er } = await supabase.from('ai_messages').insert([
-                {
-                    'conversation_id': setConversation_idRef.current,
-                    'user_id': userIdRef.current,
-                    'role': 'user',
-                    'content': currentTypedMessageRef.current
-                }, {
-                    'conversation_id': setConversation_idRef.current,
-                    'user_id': userIdRef.current,
-                    'role': 'assistant',
-                    'content': data.reply
-                }]).eq('user_id', userIdRef.current)
+            const { data: savedRows, error: er } = await supabase
+                .from('ai_messages')
+                .insert([
+                    {
+                        conversation_id: setConversation_idRef.current,
+                        user_id: userIdRef.current,
+                        role: 'user',
+                        content: currentTypedMessageRef.current
+                    },
+                    {
+                        conversation_id: setConversation_idRef.current,
+                        user_id: userIdRef.current,
+                        role: 'assistant',
+                        content: data.reply
+                    }
+                ])
+                .select('id');
 
-
-            if (er) {
-                console.log('Failed to save to Supabase.', er)
-            } else {
-                console.log('Saved successfully to ai_messages.')
+            if (savedRows) {
+                setMessages(prev =>
+                    prev.map(msg => {
+                        if (msg.id === tempUserId && savedRows[0]) return { ...msg, id: savedRows[0].id };
+                        if (msg.id === tempAiId && savedRows[1]) return { ...msg, id: savedRows[1].id };
+                        return msg;
+                    })
+                );
             }
-        };
-    }
+
+            if (er) console.log('Failed to save to Supabase.', er);
+        }
+    };
 
 
     const handleVoiceChat = () => {
